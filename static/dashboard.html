@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathology Lab - Operational Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-icon-sm">🔬</span>
+            <span class="brand-title">PathoCare Laboratory Portal</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-badge">Staff: <strong id="user-display">Staff</strong></span>
+            <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Container -->
+    <main class="dashboard-container wide">
+        
+        <!-- Quick Stats Overview Bar -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <span class="stat-icon">👥</span>
+                <div>
+                    <div class="stat-val" id="stat-patients">0</div>
+                    <div class="stat-label">Registered Patients</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">🧪</span>
+                <div>
+                    <div class="stat-val" id="stat-bookings">0</div>
+                    <div class="stat-label">Test Bookings & Samples</div>
+                </div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-icon">📑</span>
+                <div>
+                    <div class="stat-val" id="stat-results">0</div>
+                    <div class="stat-label">Diagnostic Results</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Module Navigation Tabs -->
+        <div class="dash-tabs">
+            <button id="tab-btn-patients" class="dash-nav-btn active" onclick="switchDashTab('patients')">
+                👥 1. Patient Management
+            </button>
+            <button id="tab-btn-bookings" class="dash-nav-btn" onclick="switchDashTab('bookings')">
+                🧪 2. Test Booking & Samples
+            </button>
+            <button id="tab-btn-results" class="dash-nav-btn" onclick="switchDashTab('results')">
+                📑 3. Results Entry & Reports
+            </button>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- MODULE 1: PATIENT MANAGEMENT                   -->
+        <!-- ============================================== -->
+        <section id="module-patients" class="dash-module">
+            <div class="module-header">
+                <h2>Patient Management</h2>
+                <p>Register new patients and view the active patient registry.</p>
+            </div>
+
+            <!-- Patient Registration Form Card -->
+            <div class="dash-card form-card">
+                <h3>Register New Patient</h3>
+                <div id="patient-alert" class="alert hidden"></div>
+                <form id="form-patient" onsubmit="handlePatientSubmit(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="patient-name">Full Name *</label>
+                            <input type="text" id="patient-name" placeholder="e.g. John Doe" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="patient-cnic">CNIC / ID Number *</label>
+                            <input type="text" id="patient-cnic" placeholder="e.g. 42101-1234567-1" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="patient-contact">Contact Number *</label>
+                            <input type="text" id="patient-contact" placeholder="e.g. +92 300 1234567" required>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="patient-submit-btn" class="btn btn-primary">Register Patient</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Patient Directory Table Card -->
+            <div class="dash-card table-card">
+                <div class="table-header-flex">
+                    <h3>Registered Patients Registry</h3>
+                    <button class="btn btn-sm btn-outline" onclick="loadPatients()">↻ Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Patient ID</th>
+                                <th>Name</th>
+                                <th>CNIC (Plain Text)</th>
+                                <th>Contact</th>
+                                <th>Registration Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="patients-table-body">
+                            <tr><td colspan="5" class="text-center text-muted">Loading patients...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- MODULE 2: TEST BOOKING & SAMPLES               -->
+        <!-- ============================================== -->
+        <section id="module-bookings" class="dash-module hidden">
+            <div class="module-header">
+                <h2>Test Booking & Sample Intake</h2>
+                <p>Book laboratory investigations for registered patients and monitor biological specimen status.</p>
+            </div>
+
+            <!-- Test Booking Form Card -->
+            <div class="dash-card form-card">
+                <h3>Book Laboratory Test</h3>
+                <div id="booking-alert" class="alert hidden"></div>
+                <form id="form-booking" onsubmit="handleBookingSubmit(event)">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="booking-patient-id">Select Registered Patient *</label>
+                            <select id="booking-patient-id" required>
+                                <option value="">-- Loading Patients --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="booking-test-name">Test / Investigation *</label>
+                            <select id="booking-test-name" required>
+                                <option value="Complete Blood Count (CBC)">Complete Blood Count (CBC)</option>
+                                <option value="Liver Function Test (LFT)">Liver Function Test (LFT)</option>
+                                <option value="Lipid Profile">Lipid Profile</option>
+                                <option value="Fasting Blood Glucose">Fasting Blood Glucose</option>
+                                <option value="Renal Function Test (RFT)">Renal Function Test (RFT)</option>
+                                <option value="Urinalysis Routine">Urinalysis Routine</option>
+                                <option value="Biopsy Histopathology">Biopsy Histopathology</option>
+                                <option value="Thyroid Panel (TSH, T3, T4)">Thyroid Panel (TSH, T3, T4)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="booking-sample-type">Biological Specimen Type *</label>
+                            <select id="booking-sample-type" required>
+                                <option value="Whole Blood (EDTA)">Whole Blood (EDTA)</option>
+                                <option value="Blood Serum">Blood Serum</option>
+                                <option value="Urine Specimen">Urine Specimen</option>
+                                <option value="Tissue Biopsy">Tissue Biopsy</option>
+                                <option value="Throat / Nasal Swab">Throat / Nasal Swab</option>
+                                <option value="Stool Specimen">Stool Specimen</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="booking-sample-status">Initial Sample Status</label>
+                            <select id="booking-sample-status">
+                                <option value="Collected">Collected</option>
+                                <option value="In Progress">In Progress</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="booking-submit-btn" class="btn btn-primary">Book Lab Test</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Sample Status Tracking Table Card -->
+            <div class="dash-card table-card">
+                <div class="table-header-flex">
+                    <h3>Sample Tracking & Booking Queue</h3>
+                    <button class="btn btn-sm btn-outline" onclick="loadBookings()">↻ Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Booking ID</th>
+                                <th>Patient Name</th>
+                                <th>Test Ordered</th>
+                                <th>Sample Specimen</th>
+                                <th>Current Status</th>
+                                <th>Booking Date</th>
+                                <th>Update Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookings-table-body">
+                            <tr><td colspan="7" class="text-center text-muted">Loading bookings...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- MODULE 3: RESULTS ENTRY & REPORTS              -->
+        <!-- ============================================== -->
+        <section id="module-results" class="dash-module hidden">
+            <div class="module-header">
+                <h2>Results Entry & Diagnostic Reports</h2>
+                <p>Input clinical laboratory findings for booked samples and finalize reports.</p>
+            </div>
+
+            <!-- Result Entry Form Card -->
+            <div class="dash-card form-card">
+                <h3>Input Laboratory Findings</h3>
+                <div id="result-alert" class="alert hidden"></div>
+                <form id="form-result" onsubmit="handleResultSubmit(event)">
+                    <div class="form-grid">
+                        <div class="form-group span-2">
+                            <label for="result-booking-id">Select Sample Booking *</label>
+                            <select id="result-booking-id" required>
+                                <option value="">-- Loading Sample Bookings --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="result-value">Quantitative / Qualitative Value *</label>
+                            <input type="text" id="result-value" placeholder="e.g. 14.5 or Negative" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="result-unit">Measurement Unit</label>
+                            <input type="text" id="result-unit" placeholder="e.g. g/dL, mg/dL, U/L">
+                        </div>
+                        <div class="form-group">
+                            <label for="result-range">Reference / Normal Range</label>
+                            <input type="text" id="result-range" placeholder="e.g. 12.0 - 16.0 g/dL">
+                        </div>
+                        <div class="form-group span-3">
+                            <label for="result-remarks">Clinical Remarks / Pathologist Notes</label>
+                            <input type="text" id="result-remarks" placeholder="e.g. Normal baseline, no blasts observed.">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="result-submit-btn" class="btn btn-secondary">Record Test Result</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Diagnostic Results Table Card -->
+            <div class="dash-card table-card">
+                <div class="table-header-flex">
+                    <h3>Diagnostic Findings & Completed Reports</h3>
+                    <button class="btn btn-sm btn-outline" onclick="loadResults()">↻ Refresh</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Result ID</th>
+                                <th>Booking ID</th>
+                                <th>Patient Name</th>
+                                <th>Test Name</th>
+                                <th>Observed Value</th>
+                                <th>Reference Range</th>
+                                <th>Pathologist Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody id="results-table-body">
+                            <tr><td colspan="7" class="text-center text-muted">Loading results...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Project Baseline Architecture Card -->
+        <div class="dash-card security-card" style="margin-top: 24px;">
+            <div class="card-icon">🔐</div>
+            <h3>Foundational Baseline Status</h3>
+            <p>Database entities (Patient, Booking, TestResult) are currently unencrypted for foundational verification:</p>
+            <ul class="security-checklist">
+                <li>[ ] <strong>Patient CNIC & Contact:</strong> Prepared for AES-256 field-level encryption</li>
+                <li>[ ] <strong>Diagnostic Findings:</strong> Prepared for medical data protection</li>
+                <li>[ ] <strong>API Endpoints:</strong> Prepared for RBAC & token authorization</li>
+            </ul>
+        </div>
+    </main>
+
+    <!-- Scripts -->
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>

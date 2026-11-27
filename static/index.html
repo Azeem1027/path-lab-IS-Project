@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathology Laboratory Management System</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="auth-container">
+        <!-- Brand Header -->
+        <div class="brand-header">
+            <div class="logo-icon">🔬</div>
+            <h1>PathoCare Laboratory</h1>
+            <p class="subtitle">Pathology Information & Laboratory Management System</p>
+        </div>
+
+        <!-- Auth Card with Unified Login & Patient Sign Up -->
+        <div class="auth-card">
+            <!-- Navigation Tabs: Login & Sign Up -->
+            <div class="tab-nav">
+                <button id="tab-btn-login" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+                <button id="tab-btn-signup" class="tab-btn" onclick="switchAuthTab('signup')">Patient Sign Up</button>
+            </div>
+
+            <!-- Global Alert Box -->
+            <div id="auth-alert" class="alert hidden"></div>
+
+            <!-- ============================================== -->
+            <!-- 1. UNIFIED LOGIN FORM (DOCTOR & PATIENT)       -->
+            <!-- ============================================== -->
+            <form id="form-login" class="auth-form" onsubmit="handleUnifiedLogin(event)">
+                <div class="form-group">
+                    <label for="login-username">Username</label>
+                    <input type="text" id="login-username" placeholder="Enter your username" required autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                </div>
+
+                <button type="submit" id="btn-login" class="btn btn-primary">Sign In</button>
+
+                <div class="demo-hint" style="margin-top: 12px;">
+                    <div>💡 <strong>Automatic Role Detection:</strong></div>
+                    <div>Doctor: <code>dr_smith</code> / <code>doctor123</code></div>
+                    <div>Lab Technician: <code>tech_alex</code> / <code>tech123</code></div>
+                    <div>Patient: <code>john_doe</code> / <code>patient123</code> (or sign up below)</div>
+                </div>
+            </form>
+
+            <!-- ============================================== -->
+            <!-- 2. PATIENT SIGN-UP FORM (PATIENTS ONLY)        -->
+            <!-- ============================================== -->
+            <form id="form-signup" class="auth-form hidden" onsubmit="handlePatientSignUp(event)">
+                <div class="form-group">
+                    <label for="signup-name">Full Name *</label>
+                    <input type="text" id="signup-name" placeholder="e.g. Jane Doe" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-cnic">CNIC / ID Number *</label>
+                    <input type="text" id="signup-cnic" placeholder="e.g. 42101-9876543-2" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-contact">Contact Phone *</label>
+                    <input type="text" id="signup-contact" placeholder="e.g. +92 300 9876543" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-history">Medical History (Previous Diseases, Allergies)</label>
+                    <input type="text" id="signup-history" placeholder="e.g. Asthma, Penicillin allergy (optional)">
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-username">Choose Username *</label>
+                    <input type="text" id="signup-username" placeholder="e.g. jane_doe" required autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-password">Choose Password *</label>
+                    <input type="password" id="signup-password" placeholder="Choose a password" required autocomplete="new-password">
+                </div>
+
+                <button type="submit" id="btn-signup" class="btn btn-secondary">Create Patient Account</button>
+            </form>
+
+            <!-- Separate Admin Link in Footer -->
+            <div class="admin-link-wrapper">
+                <a href="/admin" class="admin-link">⚙️ Administrator Portal (Separate Link)</a>
+            </div>
+
+            <div class="footer-note">
+                <span class="badge warning">Foundational Baseline</span>
+                <p>System architecture mode: Plain text storage for subsequent Argon2id & AES-256 implementation.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Client Script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathology Lab - Doctor Portal (Patient Management)</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navbar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-icon-sm">🩺</span>
+            <span class="brand-title">PathoCare Doctor Portal</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-badge">Doctor: <strong id="doctor-display">Dr. Sarah Smith</strong></span>
+            <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="dashboard-container wide">
+        <div class="welcome-banner">
+            <h2>Patient Management Dashboard</h2>
+            <p>Search existing medical records or register new patients with clinical medical history.</p>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- 1. EXISTING PATIENT LOOKUP SECTION            -->
+        <!-- ============================================== -->
+        <div class="dash-card search-card">
+            <div class="card-header-with-badge">
+                <h3>🔍 Existing Patient Medical History Lookup</h3>
+                <span class="badge badge-collected">Clinical Record Query</span>
+            </div>
+            <p class="text-muted">Enter a patient's Name and CNIC to verify if they are an existing patient and retrieve their past medical history.</p>
+
+            <form id="form-lookup" onsubmit="handlePatientLookup(event)" class="search-form-grid">
+                <div class="form-group">
+                    <label for="lookup-name">Patient Full Name</label>
+                    <input type="text" id="lookup-name" placeholder="e.g. John Doe">
+                </div>
+                <div class="form-group">
+                    <label for="lookup-cnic">Patient CNIC Number</label>
+                    <input type="text" id="lookup-cnic" placeholder="e.g. 42101-1234567-1">
+                </div>
+                <div class="form-group form-btn-align">
+                    <button type="submit" id="btn-lookup" class="btn btn-primary">Search Medical Records</button>
+                </div>
+            </form>
+
+            <div id="lookup-alert" class="alert hidden"></div>
+
+            <!-- Medical History Result Display Box -->
+            <div id="lookup-result-box" class="lookup-result-container hidden">
+                <div class="result-header">
+                    <div>
+                        <span class="badge badge-completed">Existing Patient Record Found</span>
+                        <h4 id="result-patient-name" class="result-name">John Doe</h4>
+                        <div class="result-meta">
+                            <span>ID: <strong id="result-patient-id">#PT-1</strong></span> | 
+                            <span>CNIC: <strong id="result-patient-cnic">42101-1234567-1</strong></span> | 
+                            <span>Contact: <strong id="result-patient-contact">+92 300 1234567</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="history-callout">
+                    <div class="history-title">📋 Previous Medical History & Documented Conditions:</div>
+                    <div id="result-patient-history" class="history-content">
+                        No previous medical conditions recorded.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- 2. ADD NEW PATIENT SECTION                     -->
+        <!-- ============================================== -->
+        <div class="dash-card form-card" style="margin-top: 24px;">
+            <h3>➕ Register New Patient</h3>
+            <p class="text-muted">Enter patient demographics and document any previous diseases or existing medical history.</p>
+            <div id="add-patient-alert" class="alert hidden"></div>
+
+            <form id="form-add-patient" onsubmit="handleAddPatient(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="add-patient-name">Full Name *</label>
+                        <input type="text" id="add-patient-name" placeholder="e.g. Robert Brown" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add-patient-cnic">CNIC / ID Number *</label>
+                        <input type="text" id="add-patient-cnic" placeholder="e.g. 42101-4455667-3" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="add-patient-contact">Contact Number *</label>
+                        <input type="text" id="add-patient-contact" placeholder="e.g. +92 300 4455667" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-top: 12px;">
+                    <label for="add-patient-history">Medical History (Previous Diseases, Allergies, Surgeries) *</label>
+                    <textarea id="add-patient-history" rows="3" class="form-textarea" placeholder="e.g. Asthma since childhood, allergic to penicillin, previous appendix surgery (2018)." required></textarea>
+                </div>
+                <div class="form-actions" style="margin-top: 16px;">
+                    <button type="submit" id="btn-add-patient" class="btn btn-secondary">Register Patient Record</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- 3. PATIENT DIRECTORY                           -->
+        <!-- ============================================== -->
+        <div class="dash-card table-card" style="margin-top: 24px;">
+            <div class="table-header-flex">
+                <h3>Registered Patients Directory</h3>
+                <button class="btn btn-sm btn-outline" onclick="loadPatients()">↻ Refresh List</button>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Patient ID</th>
+                            <th>Full Name</th>
+                            <th>CNIC</th>
+                            <th>Contact</th>
+                            <th>Documented Medical History</th>
+                        </tr>
+                    </thead>
+                    <tbody id="patients-table-body">
+                        <tr><td colspan="5" class="text-center text-muted">Loading patients...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Doctor Dashboard JavaScript -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const doctorName = urlParams.get('name') || sessionStorage.getItem('doctor_name') || 'Dr. Sarah Smith';
+            document.getElementById('doctor-display').textContent = doctorName;
+            loadPatients();
+        });
+
+        // 1. Patient Lookup Handler
+        async function handlePatientLookup(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('lookup-name').value.trim();
+            const cnicInput = document.getElementById('lookup-cnic').value.trim();
+            const alertBox = document.getElementById('lookup-alert');
+            const resultBox = document.getElementById('lookup-result-box');
+            const btn = document.getElementById('btn-lookup');
+
+            alertBox.className = 'alert hidden';
+            resultBox.classList.add('hidden');
+
+            if (!nameInput && !cnicInput) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Please enter at least a Patient Name or CNIC to search.';
+                alertBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Searching...';
+
+            try {
+                const params = new URLSearchParams();
+                if (nameInput) params.append('name', nameInput);
+                if (cnicInput) params.append('cnic', cnicInput);
+
+                const res = await fetch(`/api/patients/search?${params.toString()}`);
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Patient not found.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    // Populate result box
+                    document.getElementById('result-patient-name').textContent = data.name;
+                    document.getElementById('result-patient-id').textContent = `#PT-${data.id}`;
+                    document.getElementById('result-patient-cnic').textContent = data.cnic;
+                    document.getElementById('result-patient-contact').textContent = data.contact;
+                    document.getElementById('result-patient-history').textContent = data.medical_history || 'No previous medical history recorded on file.';
+
+                    resultBox.classList.remove('hidden');
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Error connecting to patient search endpoint.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Search Medical Records';
+            }
+        }
+
+        // 2. Add New Patient Handler
+        async function handleAddPatient(event) {
+            event.preventDefault();
+            const name = document.getElementById('add-patient-name').value.trim();
+            const cnic = document.getElementById('add-patient-cnic').value.trim();
+            const contact = document.getElementById('add-patient-contact').value.trim();
+            const history = document.getElementById('add-patient-history').value.trim();
+            const alertBox = document.getElementById('add-patient-alert');
+            const btn = document.getElementById('btn-add-patient');
+
+            btn.disabled = true;
+            btn.textContent = 'Saving Patient...';
+
+            try {
+                const res = await fetch('/api/patients', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        cnic: cnic,
+                        contact: contact,
+                        medical_history: history
+                    })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Failed to add patient.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = `Patient "${data.name}" (#PT-${data.id}) registered successfully with medical history!`;
+                    alertBox.classList.remove('hidden');
+
+                    // Reset form
+                    document.getElementById('add-patient-name').value = '';
+                    document.getElementById('add-patient-cnic').value = '';
+                    document.getElementById('add-patient-contact').value = '';
+                    document.getElementById('add-patient-history').value = '';
+
+                    loadPatients();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Error communicating with server.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Register Patient Record';
+            }
+        }
+
+        // 3. Load Patients Directory
+        async function loadPatients() {
+            const tbody = document.getElementById('patients-table-body');
+            try {
+                const res = await fetch('/api/patients');
+                if (!res.ok) throw new Error();
+                const patients = await res.json();
+
+                if (patients.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No patients registered yet.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = patients.map(p => `
+                    <tr>
+                        <td><strong>#PT-${p.id}</strong></td>
+                        <td>${escapeHtml(p.name)}</td>
+                        <td><code>${escapeHtml(p.cnic)}</code></td>
+                        <td>${escapeHtml(p.contact)}</td>
+                        <td><span class="med-history-pill">${escapeHtml(p.medical_history || 'None')}</span></td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Could not load patients list.</td></tr>`;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function handleLogout() {
+            sessionStorage.clear();
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
+

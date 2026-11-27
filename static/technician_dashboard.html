@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PathoCare - Lab Technician Portal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navbar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-icon-sm">🔬</span>
+            <span class="brand-title">PathoCare Technician Portal</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-badge">Technician: <strong id="tech-display-name">Alex Morgan</strong> (<span id="tech-display-dept">Diagnostic Lab</span>)</span>
+            <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <main class="dashboard-container wide">
+        <div class="welcome-banner">
+            <h2>Clinical Testing & Results Upload Console</h2>
+            <p>Process pending biological specimens, update sample tracking statuses, and upload verified diagnostic test findings directly to the patient's portal.</p>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- 1. UPLOAD TEST RESULT FORM                     -->
+        <!-- ============================================== -->
+        <div class="dash-card form-card">
+            <div class="card-header-with-badge">
+                <h3>📤 Upload Test Findings to Patient Portal</h3>
+                <span class="badge badge-inprogress">Diagnostic Publishing</span>
+            </div>
+            <p class="text-muted">Select a booked test appointment below to enter quantitative/qualitative results. Upon submission, the appointment is marked <strong>Completed</strong> and becomes visible to the patient.</p>
+
+            <div id="upload-result-alert" class="alert hidden"></div>
+
+            <form id="form-upload-result" onsubmit="handleUploadResult(event)">
+                <div class="form-grid">
+                    <div class="form-group span-2">
+                        <label for="upload-appt-id">Select Patient Appointment & Specimen *</label>
+                        <select id="upload-appt-id" required>
+                            <option value="">-- Loading Pending Appointments --</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="upload-value">Observed / Measured Value *</label>
+                        <input type="text" id="upload-value" placeholder="e.g. 14.2 or Negative" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="upload-unit">Measurement Unit</label>
+                        <input type="text" id="upload-unit" placeholder="e.g. g/dL, mg/dL, U/L, %">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="upload-range">Reference / Normal Biological Range</label>
+                        <input type="text" id="upload-range" placeholder="e.g. 13.5 - 17.5 g/dL">
+                    </div>
+
+                    <div class="form-group span-3">
+                        <label for="upload-remarks">Pathologist / Laboratory Remarks</label>
+                        <input type="text" id="upload-remarks" placeholder="e.g. Specimen clear. Cellular morphology within normal limits.">
+                    </div>
+                </div>
+
+                <div class="form-actions" style="margin-top: 16px;">
+                    <button type="submit" id="btn-upload-result" class="btn btn-secondary">Upload & Publish to Patient Portal</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- 2. LAB WORKLIST & STATUS TRACKING TABLE        -->
+        <!-- ============================================== -->
+        <div class="dash-card table-card" style="margin-top: 24px;">
+            <div class="table-header-flex">
+                <h3>Laboratory Specimen Worklist & Appointments Queue</h3>
+                <button class="btn btn-sm btn-outline" onclick="loadTechnicianAppointments()">↻ Refresh Worklist</button>
+            </div>
+            <p class="text-muted">All active appointments booked by patients. Update sample status as testing progresses or select an appointment to enter results.</p>
+
+            <div class="table-responsive" style="margin-top: 12px;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Appt ID</th>
+                            <th>Patient Name</th>
+                            <th>Patient CNIC</th>
+                            <th>Investigation</th>
+                            <th>Scheduled Slot</th>
+                            <th>Sample Status</th>
+                            <th>Update Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tech-worklist-body">
+                        <tr><td colspan="8" class="text-center text-muted">Loading appointments worklist...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer-note" style="margin-top: 24px;">
+            <span class="badge warning">Baseline Security Notice</span>
+            <p>Test findings uploaded here will undergo AES-256 field-level encryption in the upcoming security hardening phase.</p>
+        </div>
+    </main>
+
+    <!-- Lab Technician JavaScript Controller -->
+    <script>
+        let allAppointments = [];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const techName = urlParams.get('name') || sessionStorage.getItem('technician_name') || 'Alex Morgan';
+            const techDept = sessionStorage.getItem('technician_dept') || 'Diagnostic Testing';
+
+            document.getElementById('tech-display-name').textContent = techName;
+            document.getElementById('tech-display-dept').textContent = techDept;
+
+            loadTechnicianAppointments();
+        });
+
+        // 1. Load All Appointments
+        async function loadTechnicianAppointments() {
+            const tbody = document.getElementById('tech-worklist-body');
+            const selectDropdown = document.getElementById('upload-appt-id');
+
+            try {
+                const res = await fetch('/api/technician/appointments');
+                if (!res.ok) throw new Error();
+                allAppointments = await res.json();
+
+                renderWorklist(allAppointments);
+                populateAppointmentDropdown(allAppointments);
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">Error loading appointments worklist.</td></tr>`;
+                selectDropdown.innerHTML = `<option value="">-- Failed to load appointments --</option>`;
+            }
+        }
+
+        // Render Worklist Table
+        function renderWorklist(appts) {
+            const tbody = document.getElementById('tech-worklist-body');
+            if (!appts || appts.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted">No appointments booked yet.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = appts.map(a => {
+                const statusBadge = getStatusBadge(a.sample_status);
+                const hasResults = a.results && a.results.length > 0;
+                const resultAction = hasResults 
+                    ? `<span class="badge badge-completed">✓ Result Published</span>` 
+                    : `<button class="btn btn-sm btn-primary" onclick="selectForUpload(${a.id})">Enter Result</button>`;
+
+                return `
+                    <tr>
+                        <td><strong>#BK-${a.id}</strong></td>
+                        <td>${escapeHtml(a.patient_name || 'N/A')}</td>
+                        <td><code>${escapeHtml(a.patient_cnic || 'N/A')}</code></td>
+                        <td><strong>${escapeHtml(a.test_name)}</strong></td>
+                        <td>${escapeHtml(a.appointment_date)} (${escapeHtml(a.appointment_time)})</td>
+                        <td>${statusBadge}</td>
+                        <td>
+                            <select class="status-select" onchange="handleStatusChange(${a.id}, this.value)">
+                                <option value="Scheduled" ${a.sample_status === 'Scheduled' ? 'selected' : ''}>Scheduled</option>
+                                <option value="Sample Collected" ${a.sample_status === 'Sample Collected' ? 'selected' : ''}>Sample Collected</option>
+                                <option value="In Testing" ${a.sample_status === 'In Testing' ? 'selected' : ''}>In Testing</option>
+                                <option value="Completed" ${a.sample_status === 'Completed' ? 'selected' : ''}>Completed</option>
+                            </select>
+                        </td>
+                        <td>${resultAction}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Populate Dropdown for Uploading Results
+        function populateAppointmentDropdown(appts) {
+            const select = document.getElementById('upload-appt-id');
+            if (!appts || appts.length === 0) {
+                select.innerHTML = `<option value="">-- No appointments available --</option>`;
+                return;
+            }
+
+            select.innerHTML = `
+                <option value="">-- Choose Patient Appointment to Upload Result --</option>
+                ${appts.map(a => {
+                    const statusTag = a.sample_status === 'Completed' ? '[✓ Completed]' : `[${a.sample_status}]`;
+                    return `<option value="${a.id}">#BK-${a.id}: ${escapeHtml(a.patient_name)} (${escapeHtml(a.patient_cnic)}) - ${escapeHtml(a.test_name)} ${statusTag}</option>`;
+                }).join('')}
+            `;
+        }
+
+        // Select row from worklist to populate dropdown and scroll to form
+        function selectForUpload(apptId) {
+            const select = document.getElementById('upload-appt-id');
+            select.value = apptId;
+            document.getElementById('form-upload-result').scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('upload-value').focus();
+        }
+
+        // Handle inline status change
+        async function handleStatusChange(apptId, newStatus) {
+            try {
+                const res = await fetch(`/api/technician/appointments/${apptId}/status`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sample_status: newStatus })
+                });
+
+                if (!res.ok) throw new Error();
+                await loadTechnicianAppointments();
+            } catch (err) {
+                alert('Failed to update sample status.');
+            }
+        }
+
+        // Handle Result Upload
+        async function handleUploadResult(e) {
+            e.preventDefault();
+            const apptId = parseInt(document.getElementById('upload-appt-id').value, 10);
+            const val = document.getElementById('upload-value').value.trim();
+            const unit = document.getElementById('upload-unit').value.trim();
+            const range = document.getElementById('upload-range').value.trim();
+            const remarks = document.getElementById('upload-remarks').value.trim();
+            const alertBox = document.getElementById('upload-result-alert');
+            const btn = document.getElementById('btn-upload-result');
+
+            if (!apptId) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Please select a patient appointment.';
+                alertBox.classList.remove('hidden');
+                return;
+            }
+
+            if (!val) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Please enter an observed test result value.';
+                alertBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Uploading to Patient Portal...';
+
+            try {
+                const res = await fetch('/api/technician/results', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        appointment_id: apptId,
+                        result_value: val,
+                        unit: unit,
+                        reference_range: range,
+                        remarks: remarks
+                    })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Could not upload result.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = `Diagnostic result successfully uploaded for Appointment #BK-${data.appointment_id}! Patient can now view this report in their portal.`;
+                    alertBox.classList.remove('hidden');
+
+                    // Reset inputs
+                    document.getElementById('upload-value').value = '';
+                    document.getElementById('upload-unit').value = '';
+                    document.getElementById('upload-range').value = '';
+                    document.getElementById('upload-remarks').value = '';
+
+                    await loadTechnicianAppointments();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Network error while uploading test result.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Upload & Publish to Patient Portal';
+            }
+        }
+
+        function getStatusBadge(status) {
+            if (status === 'Completed') {
+                return `<span class="badge badge-completed">Completed</span>`;
+            } else if (status === 'In Testing') {
+                return `<span class="badge badge-inprogress">In Testing</span>`;
+            } else if (status === 'Sample Collected') {
+                return `<span class="badge badge-inprogress" style="background:#e0e7ff; color:#3730a3;">Sample Collected</span>`;
+            } else {
+                return `<span class="badge badge-collected">Scheduled</span>`;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function handleLogout() {
+            sessionStorage.clear();
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
+
