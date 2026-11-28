@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathology Lab - Patient Portal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navbar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-icon-sm">👤</span>
+            <span class="brand-title">PathoCare Patient Portal</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-badge">Patient: <strong id="patient-display-name">Patient</strong> (<code id="patient-display-cnic">CNIC</code>)</span>
+            <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="dashboard-container wide">
+        <div class="welcome-banner">
+            <h2>Welcome to Your Diagnostic Health Portal</h2>
+            <p>Schedule your lab test sample appointments and access your verified diagnostic results.</p>
+        </div>
+
+        <div class="patient-grid-layout">
+            <!-- ============================================== -->
+            <!-- SECTION 1: TEST BOOKING APPOINTMENT            -->
+            <!-- ============================================== -->
+            <div class="dash-card form-card">
+                <div class="card-header-with-badge">
+                    <h3>📅 Book Lab Test Appointment</h3>
+                    <span class="badge badge-collected">Sample Booking</span>
+                </div>
+                <p class="text-muted">Select a laboratory investigation and choose a convenient date and time to provide your biological sample.</p>
+
+                <div id="booking-alert" class="alert hidden"></div>
+
+                <form id="form-patient-booking" onsubmit="handleBookAppointment(event)">
+                    <div class="form-group">
+                        <label for="book-test-name">Select Lab Investigation *</label>
+                        <select id="book-test-name" required>
+                            <option value="Complete Blood Count (CBC)">Complete Blood Count (CBC)</option>
+                            <option value="Liver Function Test (LFT)">Liver Function Test (LFT)</option>
+                            <option value="Lipid Profile">Lipid Profile</option>
+                            <option value="Fasting Blood Glucose">Fasting Blood Glucose</option>
+                            <option value="Renal Function Test (RFT)">Renal Function Test (RFT)</option>
+                            <option value="Urinalysis Routine">Urinalysis Routine</option>
+                            <option value="Thyroid Profile (TSH, T3, T4)">Thyroid Profile (TSH, T3, T4)</option>
+                            <option value="HbA1c Glycated Hemoglobin">HbA1c Glycated Hemoglobin</option>
+                            <option value="Biopsy Histopathology">Biopsy Histopathology</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grid" style="margin-top: 14px;">
+                        <div class="form-group">
+                            <label for="book-date">Sample Collection Date *</label>
+                            <input type="date" id="book-date" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="book-time">Preferred Time Slot *</label>
+                            <select id="book-time" required>
+                                <option value="08:00 AM - 09:00 AM">08:00 AM - 09:00 AM (Fasting)</option>
+                                <option value="09:00 AM - 10:00 AM">09:00 AM - 10:00 AM</option>
+                                <option value="10:00 AM - 11:00 AM">10:00 AM - 11:00 AM</option>
+                                <option value="11:00 AM - 12:00 PM">11:00 AM - 12:00 PM</option>
+                                <option value="02:00 PM - 03:00 PM">02:00 PM - 03:00 PM</option>
+                                <option value="04:00 PM - 05:00 PM">04:00 PM - 05:00 PM</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-actions" style="margin-top: 18px;">
+                        <button type="submit" id="btn-book" class="btn btn-primary">Confirm & Book Appointment</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- SECTION 2: RESULTS & DIAGNOSTIC REPORTS        -->
+            <!-- ============================================== -->
+            <div class="dash-card">
+                <div class="table-header-flex">
+                    <div class="card-header-with-badge">
+                        <h3>📑 Test Appointments, Sample Status & Reports</h3>
+                    </div>
+                    <button class="btn btn-sm btn-outline" onclick="loadPatientAppointments()">↻ Refresh</button>
+                </div>
+                <p class="text-muted">Track the live progress of your biological samples and view finalized diagnostic reports.</p>
+
+                <!-- List of Patient Appointments -->
+                <div id="appointments-container" class="appointments-list">
+                    <div class="text-center text-muted" style="padding: 24px;">Loading appointments & reports...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Patient Dashboard Logic -->
+    <script>
+        let currentPatientId = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            currentPatientId = urlParams.get('id') || sessionStorage.getItem('patient_id') || 1;
+            const patientName = urlParams.get('name') || sessionStorage.getItem('patient_name') || 'Patient';
+            const patientCnic = urlParams.get('cnic') || sessionStorage.getItem('patient_cnic') || 'N/A';
+
+            document.getElementById('patient-display-name').textContent = patientName;
+            document.getElementById('patient-display-cnic').textContent = patientCnic;
+
+            // Set min date to today for booking
+            const todayStr = new Date().toISOString().split('T')[0];
+            const dateInput = document.getElementById('book-date');
+            if (dateInput) {
+                dateInput.min = todayStr;
+                dateInput.value = todayStr;
+            }
+
+            loadPatientAppointments();
+        });
+
+        // Load Patient Appointments and Reports
+        async function loadPatientAppointments() {
+            const container = document.getElementById('appointments-container');
+            if (!currentPatientId) {
+                container.innerHTML = `<div class="alert alert-danger">No patient session found. Please login again.</div>`;
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/patients/${currentPatientId}/appointments`);
+                if (!res.ok) throw new Error('Failed to load appointments');
+                const appts = await res.json();
+
+                if (!appts || appts.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div style="font-size: 32px; margin-bottom: 8px;">🔬</div>
+                            <p><strong>No tests booked yet.</strong></p>
+                            <p class="text-muted">Use the booking form on the left to schedule your lab appointment.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = appts.map(a => {
+                    const badgeClass = a.sample_status === 'Completed' ? 'badge-completed' : (a.sample_status === 'Scheduled' ? 'badge-collected' : 'badge-inprogress');
+                    
+                    let resultHtml = '';
+                    if (a.results && a.results.length > 0) {
+                        resultHtml = `
+                            <div class="report-box">
+                                <div class="report-header">
+                                    <strong>✅ Finalized Diagnostic Finding:</strong>
+                                    <small>${new Date(a.results[0].recorded_at).toLocaleDateString()}</small>
+                                </div>
+                                <div class="report-grid">
+                                    <div>Observed Value: <strong class="result-val">${escapeHtml(a.results[0].result_value)} ${escapeHtml(a.results[0].unit || '')}</strong></div>
+                                    <div>Reference Range: <span class="text-muted">${escapeHtml(a.results[0].reference_range || 'Standard')}</span></div>
+                                </div>
+                                <div class="report-remarks">
+                                    <strong>Pathologist Remarks:</strong> ${escapeHtml(a.results[0].remarks || 'Within acceptable clinical range.')}
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        resultHtml = `
+                            <div class="pending-notice">
+                                ⏳ Sample Status: <strong>${escapeHtml(a.sample_status)}</strong>. Final diagnostic report will appear here once lab processing is completed.
+                            </div>
+                        `;
+                    }
+
+                    return `
+                        <div class="patient-appt-card">
+                            <div class="appt-card-top">
+                                <div>
+                                    <h4 class="appt-test-name">${escapeHtml(a.test_name)}</h4>
+                                    <div class="appt-time-meta">
+                                        📅 Date: <strong>${escapeHtml(a.appointment_date)}</strong> &nbsp;|&nbsp; ⏰ Slot: <strong>${escapeHtml(a.appointment_time)}</strong>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="badge ${badgeClass}">${escapeHtml(a.sample_status)}</span>
+                                </div>
+                            </div>
+                            ${resultHtml}
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                container.innerHTML = `<div class="alert alert-danger">Error retrieving appointment records.</div>`;
+            }
+        }
+
+        // Handle Test Booking Submission
+        async function handleBookAppointment(event) {
+            event.preventDefault();
+            const testName = document.getElementById('book-test-name').value;
+            const date = document.getElementById('book-date').value;
+            const time = document.getElementById('book-time').value;
+            const alertBox = document.getElementById('booking-alert');
+            const btn = document.getElementById('btn-book');
+
+            if (!testName || !date || !time) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Please fill out all booking fields.';
+                alertBox.classList.remove('hidden');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Booking...';
+
+            try {
+                const res = await fetch('/api/appointments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        patient_id: parseInt(currentPatientId, 10),
+                        test_name: testName,
+                        appointment_date: date,
+                        appointment_time: time
+                    })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Could not book appointment.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = `Appointment for "${data.test_name}" confirmed for ${data.appointment_date} (${data.appointment_time})!`;
+                    alertBox.classList.remove('hidden');
+
+                    loadPatientAppointments();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Failed to connect to appointment booking endpoint.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Confirm & Book Appointment';
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function handleLogout() {
+            sessionStorage.clear();
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
+

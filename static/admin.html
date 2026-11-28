@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PathoCare - Administrator Portal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+
+    <!-- ============================================== -->
+    <!-- 1. ADMIN LOGIN VIEW (IF NOT AUTHENTICATED)     -->
+    <!-- ============================================== -->
+    <div id="admin-login-container" class="auth-container">
+        <div class="brand-header">
+            <div class="logo-icon">🛡️</div>
+            <h1>PathoCare Administration</h1>
+            <p class="subtitle">System Administration Portal (Restricted Access)</p>
+        </div>
+
+        <div class="auth-card">
+            <div id="admin-login-alert" class="alert hidden"></div>
+
+            <form id="form-admin-login" class="auth-form" onsubmit="handleAdminLogin(event)">
+                <div class="form-group">
+                    <label for="admin-user">Administrator Username</label>
+                    <input type="text" id="admin-user" placeholder="Enter admin username" required autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label for="admin-pass">Administrator Password</label>
+                    <input type="password" id="admin-pass" placeholder="Enter admin password" required autocomplete="current-password">
+                </div>
+
+                <button type="submit" id="btn-admin-login" class="btn btn-primary">Sign In as Admin</button>
+
+                <div class="demo-hint" style="margin-top: 12px;">
+                    Hardcoded Admin: <code>admin</code> / <code>admin123</code>
+                </div>
+
+                <div style="text-align: center; margin-top: 16px;">
+                    <a href="/" class="admin-link">← Return to Public Laboratory Portal</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================== -->
+    <!-- 2. ADMIN DASHBOARD WORKSPACE (AUTHENTICATED)   -->
+    <!-- ============================================== -->
+    <div id="admin-workspace" class="hidden">
+        <!-- Top Navbar -->
+        <header class="navbar">
+            <div class="nav-brand">
+                <span class="logo-icon-sm">🛡️</span>
+                <span class="brand-title">PathoCare Admin Portal</span>
+            </div>
+            <div class="nav-user">
+                <span class="user-badge">Role: <strong>Administrator</strong></span>
+                <a href="/" class="btn btn-sm btn-outline">Go to Public Portal</a>
+                <button class="btn btn-logout" onclick="handleAdminLogout()">Logout</button>
+            </div>
+        </header>
+
+        <!-- Main Workspace Container -->
+        <main class="dashboard-container wide">
+            <div class="welcome-banner">
+                <h2>Laboratory Administration Console</h2>
+                <p>Provision staff credentials (doctors and lab technicians) and monitor all patient clinical records in the database.</p>
+            </div>
+
+            <!-- Admin Sub-Navigation Tabs -->
+            <div class="dash-tabs">
+                <button id="admin-tab-btn-doctors" class="dash-nav-btn active" onclick="switchAdminTab('doctors')">
+                    🩺 Doctors Provisioning
+                </button>
+                <button id="admin-tab-btn-technicians" class="dash-nav-btn" onclick="switchAdminTab('technicians')">
+                    🔬 Lab Technicians Provisioning
+                </button>
+                <button id="admin-tab-btn-patients" class="dash-nav-btn" onclick="switchAdminTab('patients')">
+                    👥 Patient Directory
+                </button>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- TAB A: DOCTOR MANAGEMENT & PROVISIONING        -->
+            <!-- ============================================== -->
+            <div id="admin-section-doctors" class="dash-module">
+                <!-- Provision Doctor Form Card -->
+                <div class="dash-card form-card">
+                    <div class="card-header-with-badge">
+                        <h3>➕ Assign Credentials to New Doctor</h3>
+                        <span class="badge badge-collected">Doctor Provisioning</span>
+                    </div>
+                    <p class="text-muted">Doctors cannot register themselves. Admin assigns them an authorized username and password below.</p>
+                    
+                    <div id="doctor-provision-alert" class="alert hidden"></div>
+
+                    <form id="form-provision-doctor" onsubmit="handleProvisionDoctor(event)">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="doc-fullname">Doctor Full Name *</label>
+                                <input type="text" id="doc-fullname" placeholder="e.g. Dr. Robert Vance" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="doc-specialization">Specialization / Department</label>
+                                <input type="text" id="doc-specialization" placeholder="e.g. Histopathology, Hematology" value="General Pathology">
+                            </div>
+                            <div class="form-group">
+                                <label for="doc-assign-user">Assigned Username *</label>
+                                <input type="text" id="doc-assign-user" placeholder="e.g. dr_vance" required autocomplete="off">
+                            </div>
+                            <div class="form-group">
+                                <label for="doc-assign-pass">Assigned Password *</label>
+                                <input type="text" id="doc-assign-pass" placeholder="e.g. vancePass123" required autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-actions" style="margin-top: 16px;">
+                            <button type="submit" id="btn-provision-doc" class="btn btn-primary">Create & Provision Doctor</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Doctors List Table Card -->
+                <div class="dash-card table-card" style="margin-top: 24px;">
+                    <div class="table-header-flex">
+                        <h3>Registered Doctors in Database</h3>
+                        <button class="btn btn-sm btn-outline" onclick="loadAdminDoctors()">↻ Refresh Doctors</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Doctor ID</th>
+                                    <th>Full Name</th>
+                                    <th>Assigned Username</th>
+                                    <th>Specialization</th>
+                                    <th>Account Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-doctors-table-body">
+                                <tr><td colspan="5" class="text-center text-muted">Loading doctors...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- TAB B: LAB TECHNICIAN PROVISIONING             -->
+            <!-- ============================================== -->
+            <div id="admin-section-technicians" class="dash-module hidden">
+                <!-- Provision Lab Technician Form Card -->
+                <div class="dash-card form-card">
+                    <div class="card-header-with-badge">
+                        <h3>➕ Assign Credentials to New Lab Technician</h3>
+                        <span class="badge badge-inprogress">Technician Provisioning</span>
+                    </div>
+                    <p class="text-muted">Lab technicians upload patient test findings. Admin assigns them an authorized username and password below.</p>
+                    
+                    <div id="tech-provision-alert" class="alert hidden"></div>
+
+                    <form id="form-provision-tech" onsubmit="handleProvisionTechnician(event)">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="tech-fullname">Technician Full Name *</label>
+                                <input type="text" id="tech-fullname" placeholder="e.g. David Miller" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="tech-department">Laboratory Department / Section</label>
+                                <input type="text" id="tech-department" placeholder="e.g. Hematology & Clinical Chem" value="Clinical Diagnostics Lab">
+                            </div>
+                            <div class="form-group">
+                                <label for="tech-assign-user">Assigned Username *</label>
+                                <input type="text" id="tech-assign-user" placeholder="e.g. tech_david" required autocomplete="off">
+                            </div>
+                            <div class="form-group">
+                                <label for="tech-assign-pass">Assigned Password *</label>
+                                <input type="text" id="tech-assign-pass" placeholder="e.g. davidPass123" required autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-actions" style="margin-top: 16px;">
+                            <button type="submit" id="btn-provision-tech" class="btn btn-primary">Create & Provision Lab Technician</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Technicians List Table Card -->
+                <div class="dash-card table-card" style="margin-top: 24px;">
+                    <div class="table-header-flex">
+                        <h3>Registered Lab Technicians in Database</h3>
+                        <button class="btn btn-sm btn-outline" onclick="loadAdminTechnicians()">↻ Refresh Technicians</button>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Technician ID</th>
+                                    <th>Full Name</th>
+                                    <th>Assigned Username</th>
+                                    <th>Department</th>
+                                    <th>Account Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-technicians-table-body">
+                                <tr><td colspan="5" class="text-center text-muted">Loading lab technicians...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ============================================== -->
+            <!-- TAB C: PATIENT DIRECTORY & INFORMATION         -->
+            <!-- ============================================== -->
+            <div id="admin-section-patients" class="dash-module hidden">
+                <div class="dash-card table-card">
+                    <div class="table-header-flex">
+                        <h3>Patient Directory & Clinical Medical Information</h3>
+                        <button class="btn btn-sm btn-outline" onclick="loadAdminPatients()">↻ Refresh Patients</button>
+                    </div>
+                    <p class="text-muted">Master database list of all registered patients, including their demographic and medical history records.</p>
+                    <div class="table-responsive" style="margin-top: 12px;">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Patient ID</th>
+                                    <th>Full Name</th>
+                                    <th>Username</th>
+                                    <th>CNIC Number</th>
+                                    <th>Contact</th>
+                                    <th>Documented Medical History</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-patients-table-body">
+                                <tr><td colspan="6" class="text-center text-muted">Loading patients...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-note" style="margin-top: 24px;">
+                <span class="badge warning">Admin Architecture Baseline</span>
+                <p>Staff credentials stored in plain text baseline. Full AES-256 and Argon2id integration will be attached here.</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Admin Controller Script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const isAdmin = sessionStorage.getItem('admin_authenticated');
+            if (isAdmin === 'true') {
+                showWorkspace();
+            } else {
+                showLogin();
+            }
+        });
+
+        function showLogin() {
+            document.getElementById('admin-login-container').classList.remove('hidden');
+            document.getElementById('admin-workspace').classList.add('hidden');
+        }
+
+        function showWorkspace() {
+            document.getElementById('admin-login-container').classList.add('hidden');
+            document.getElementById('admin-workspace').classList.remove('hidden');
+            loadAdminDoctors();
+            loadAdminTechnicians();
+            loadAdminPatients();
+        }
+
+        function switchAdminTab(tab) {
+            document.querySelectorAll('#admin-workspace .dash-module').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('#admin-workspace .dash-nav-btn').forEach(el => el.classList.remove('active'));
+
+            if (tab === 'doctors') {
+                document.getElementById('admin-section-doctors').classList.remove('hidden');
+                document.getElementById('admin-tab-btn-doctors').classList.add('active');
+            } else if (tab === 'technicians') {
+                document.getElementById('admin-section-technicians').classList.remove('hidden');
+                document.getElementById('admin-tab-btn-technicians').classList.add('active');
+            } else {
+                document.getElementById('admin-section-patients').classList.remove('hidden');
+                document.getElementById('admin-tab-btn-patients').classList.add('active');
+            }
+        }
+
+        // Handle Admin Login
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('admin-user').value.trim();
+            const password = document.getElementById('admin-pass').value;
+            const alertBox = document.getElementById('admin-login-alert');
+            const btn = document.getElementById('btn-admin-login');
+
+            alertBox.className = 'alert hidden';
+            btn.disabled = true;
+            btn.textContent = 'Verifying Admin...';
+
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Invalid admin credentials.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    sessionStorage.setItem('admin_authenticated', 'true');
+                    showWorkspace();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Network error connecting to admin service.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sign In as Admin';
+            }
+        }
+
+        function handleAdminLogout() {
+            sessionStorage.removeItem('admin_authenticated');
+            showLogin();
+        }
+
+        // Handle Doctor Provisioning
+        async function handleProvisionDoctor(e) {
+            e.preventDefault();
+            const name = document.getElementById('doc-fullname').value.trim();
+            const specialization = document.getElementById('doc-specialization').value.trim();
+            const username = document.getElementById('doc-assign-user').value.trim();
+            const password = document.getElementById('doc-assign-pass').value.trim();
+            const alertBox = document.getElementById('doctor-provision-alert');
+            const btn = document.getElementById('btn-provision-doc');
+
+            btn.disabled = true;
+            btn.textContent = 'Provisioning...';
+
+            try {
+                const res = await fetch('/api/admin/doctors', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, specialization, username, password })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Failed to create doctor account.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = `Doctor account for "${data.name}" created! Username: "${data.username}". They can now log in from the main portal.`;
+                    alertBox.classList.remove('hidden');
+
+                    document.getElementById('doc-fullname').value = '';
+                    document.getElementById('doc-assign-user').value = '';
+                    document.getElementById('doc-assign-pass').value = '';
+
+                    loadAdminDoctors();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Network error while creating doctor.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create & Provision Doctor';
+            }
+        }
+
+        // Handle Technician Provisioning
+        async function handleProvisionTechnician(e) {
+            e.preventDefault();
+            const name = document.getElementById('tech-fullname').value.trim();
+            const department = document.getElementById('tech-department').value.trim();
+            const username = document.getElementById('tech-assign-user').value.trim();
+            const password = document.getElementById('tech-assign-pass').value.trim();
+            const alertBox = document.getElementById('tech-provision-alert');
+            const btn = document.getElementById('btn-provision-tech');
+
+            btn.disabled = true;
+            btn.textContent = 'Provisioning...';
+
+            try {
+                const res = await fetch('/api/admin/technicians', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, department, username, password })
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    alertBox.className = 'alert alert-danger';
+                    alertBox.textContent = data.detail || 'Failed to create technician account.';
+                    alertBox.classList.remove('hidden');
+                } else {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.textContent = `Lab Technician account for "${data.name}" created! Username: "${data.username}". They can now log in from the main portal.`;
+                    alertBox.classList.remove('hidden');
+
+                    document.getElementById('tech-fullname').value = '';
+                    document.getElementById('tech-assign-user').value = '';
+                    document.getElementById('tech-assign-pass').value = '';
+
+                    loadAdminTechnicians();
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = 'Network error while creating technician.';
+                alertBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Create & Provision Lab Technician';
+            }
+        }
+
+        // Load Doctors List
+        async function loadAdminDoctors() {
+            const tbody = document.getElementById('admin-doctors-table-body');
+            try {
+                const res = await fetch('/api/admin/doctors');
+                if (!res.ok) throw new Error();
+                const doctors = await res.json();
+
+                if (doctors.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No doctors provisioned yet. Use the form above.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = doctors.map(d => `
+                    <tr>
+                        <td><strong>#DOC-${d.id}</strong></td>
+                        <td>${escapeHtml(d.name)}</td>
+                        <td><code>${escapeHtml(d.username)}</code></td>
+                        <td>${escapeHtml(d.specialization || 'General')}</td>
+                        <td><span class="badge badge-completed">Active Doctor</span></td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Error loading doctors.</td></tr>`;
+            }
+        }
+
+        // Load Technicians List
+        async function loadAdminTechnicians() {
+            const tbody = document.getElementById('admin-technicians-table-body');
+            try {
+                const res = await fetch('/api/admin/technicians');
+                if (!res.ok) throw new Error();
+                const techs = await res.json();
+
+                if (techs.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No technicians provisioned yet. Use the form above.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = techs.map(t => `
+                    <tr>
+                        <td><strong>#TECH-${t.id}</strong></td>
+                        <td>${escapeHtml(t.name)}</td>
+                        <td><code>${escapeHtml(t.username)}</code></td>
+                        <td>${escapeHtml(t.department || 'General Lab')}</td>
+                        <td><span class="badge badge-completed">Active Technician</span></td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Error loading technicians.</td></tr>`;
+            }
+        }
+
+        // Load Patients List
+        async function loadAdminPatients() {
+            const tbody = document.getElementById('admin-patients-table-body');
+            try {
+                const res = await fetch('/api/admin/patients');
+                if (!res.ok) throw new Error();
+                const patients = await res.json();
+
+                if (patients.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">No patients registered in database.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = patients.map(p => `
+                    <tr>
+                        <td><strong>#PT-${p.id}</strong></td>
+                        <td>${escapeHtml(p.name)}</td>
+                        <td>${p.username ? `<code>${escapeHtml(p.username)}</code>` : '<span class="text-muted">Walk-in</span>'}</td>
+                        <td><code>${escapeHtml(p.cnic)}</code></td>
+                        <td>${escapeHtml(p.contact)}</td>
+                        <td><span class="med-history-pill">${escapeHtml(p.medical_history || 'None')}</span></td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Error loading patients.</td></tr>`;
+            }
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+    </script>
+</body>
+</html>

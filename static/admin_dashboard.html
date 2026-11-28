@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pathology Lab - Administrator Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dashboard-body">
+    <!-- Navbar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-icon-sm">🛡️</span>
+            <span class="brand-title">PathoCare Admin Portal</span>
+        </div>
+        <div class="nav-user">
+            <span class="user-badge">Role: <strong>Administrator</strong> (<span id="admin-user-display">admin</span>)</span>
+            <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
+        </div>
+    </header>
+
+    <!-- Main Blank Admin Container -->
+    <main class="dashboard-container">
+        <div class="welcome-banner">
+            <h2>Administrator Dashboard</h2>
+            <p>Admin authentication verified. This is the blank administrative dashboard placeholder.</p>
+        </div>
+
+        <div class="dash-card blank-admin-card">
+            <div class="blank-icon">⚙️</div>
+            <h3>System Administration Workspace</h3>
+            <p class="text-muted">Currently a blank dashboard as requested. You can attach user provisioning, database audits, and security key rotation modules here.</p>
+            <div class="admin-meta-tags">
+                <span class="badge badge-collected">Admin Authenticated</span>
+                <span class="badge badge-inprogress">Baseline Mode</span>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const username = urlParams.get('username') || sessionStorage.getItem('admin_user') || 'admin';
+        document.getElementById('admin-user-display').textContent = username;
+
+        function handleLogout() {
+            sessionStorage.clear();
+            window.location.href = '/';
+        }
+    </script>
+</body>
+</html>
+
