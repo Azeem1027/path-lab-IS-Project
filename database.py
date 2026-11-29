@@ -32,6 +32,7 @@ def init_db():
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS username VARCHAR;"))
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS password VARCHAR;"))
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS medical_history TEXT;"))
+            conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS cnic_hash VARCHAR(64);"))
     except Exception:
         pass
 

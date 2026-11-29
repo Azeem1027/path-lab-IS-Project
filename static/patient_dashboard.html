@@ -100,6 +100,7 @@
     </main>
 
     <!-- Patient Dashboard Logic -->
+    <script src="/static/hmac_client.js"></script>
     <script>
         let currentPatientId = null;
 
@@ -132,7 +133,7 @@
             }
 
             try {
-                const res = await fetch(`/api/patients/${currentPatientId}/appointments`);
+                const res = await signedFetch(`/api/patients/${currentPatientId}/appointments`);
                 if (!res.ok) throw new Error('Failed to load appointments');
                 const appts = await res.json();
 
@@ -217,7 +218,7 @@
             btn.textContent = 'Booking...';
 
             try {
-                const res = await fetch('/api/appointments', {
+                const res = await signedFetch('/api/appointments', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

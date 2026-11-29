@@ -7,6 +7,8 @@ Seed script to insert initial database records:
 """
 from database import SessionLocal, init_db
 import models
+from encryption import hash_cnic
+from security import hash_password
 
 def seed_database():
     print("Initializing database tables...")
@@ -19,49 +21,50 @@ def seed_database():
         if not admin:
             admin = models.Admin(
                 username="admin",
-                password="admin123"
+                password=hash_password("admin123")
             )
             db.add(admin)
-            print("✓ Admin seeded: username='admin', password='admin123'")
+            print("✓ Admin seeded: username='admin'")
         else:
-            admin.password = "admin123"
+            admin.password = hash_password("admin123")
 
         # 2. Seed Doctor
         doctor = db.query(models.Doctor).filter(models.Doctor.username == "dr_smith").first()
         if not doctor:
             doctor = models.Doctor(
                 username="dr_smith",
-                password="doctor123",
+                password=hash_password("doctor123"),
                 name="Dr. Sarah Smith",
                 specialization="Hematopathology & Clinical Diagnostics"
             )
             db.add(doctor)
-            print("✓ Doctor seeded: username='dr_smith', password='doctor123', name='Dr. Sarah Smith'")
+            print("✓ Doctor seeded: username='dr_smith', name='Dr. Sarah Smith'")
         else:
-            doctor.password = "doctor123"
+            doctor.password = hash_password("doctor123")
 
         # 3. Seed Lab Technician
         technician = db.query(models.Technician).filter(models.Technician.username == "tech_alex").first()
         if not technician:
             technician = models.Technician(
                 username="tech_alex",
-                password="tech123",
+                password=hash_password("tech123"),
                 name="Alex Morgan",
                 department="Hematology & Diagnostic Testing"
             )
             db.add(technician)
-            print("✓ Technician seeded: username='tech_alex', password='tech123', name='Alex Morgan'")
+            print("✓ Technician seeded: username='tech_alex', name='Alex Morgan'")
         else:
-            technician.password = "tech123"
+            technician.password = hash_password("tech123")
 
         # 4. Seed Sample Patient
         patient = db.query(models.Patient).filter(models.Patient.username == "john_doe").first()
         if not patient:
             patient = models.Patient(
                 username="john_doe",
-                password="patient123",
+                password=hash_password("patient123"),
                 name="John Doe",
                 cnic="42101-1234567-1",
+                cnic_hash=hash_cnic("42101-1234567-1"),
                 contact="+92 300 1234567",
                 medical_history="Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
             )
@@ -93,8 +96,9 @@ def seed_database():
             db.commit()
             print("✓ Sample Appointment and Completed Test Result attached to John Doe.")
         else:
-            patient.password = "patient123"
+            patient.password = hash_password("patient123")
             patient.cnic = "42101-1234567-1"
+            patient.cnic_hash = hash_cnic("42101-1234567-1")
             patient.contact = "+92 300 1234567"
             patient.medical_history = "Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
 

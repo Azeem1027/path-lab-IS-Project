@@ -51,7 +51,7 @@ async function handleUnifiedLogin(e) {
     btn.textContent = 'Verifying Credentials...';
 
     try {
-        const res = await fetch('/api/auth/login', {
+        const res = await signedFetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -118,7 +118,7 @@ async function handlePatientSignUp(e) {
     btn.textContent = 'Creating Account...';
 
     try {
-        const res = await fetch('/api/auth/signup', {
+        const res = await signedFetch('/api/auth/signup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

@@ -248,6 +248,7 @@
     </div>
 
     <!-- Admin Controller Script -->
+    <script src="/static/hmac_client.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const isAdmin = sessionStorage.getItem('admin_authenticated');
@@ -300,7 +301,7 @@
             btn.textContent = 'Verifying Admin...';
 
             try {
-                const res = await fetch('/api/admin/login', {
+                const res = await signedFetch('/api/admin/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username, password })
@@ -345,7 +346,7 @@
             btn.textContent = 'Provisioning...';
 
             try {
-                const res = await fetch('/api/admin/doctors', {
+                const res = await signedFetch('/api/admin/doctors', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name, specialization, username, password })
@@ -392,7 +393,7 @@
             btn.textContent = 'Provisioning...';
 
             try {
-                const res = await fetch('/api/admin/technicians', {
+                const res = await signedFetch('/api/admin/technicians', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name, department, username, password })
@@ -429,7 +430,7 @@
         async function loadAdminDoctors() {
             const tbody = document.getElementById('admin-doctors-table-body');
             try {
-                const res = await fetch('/api/admin/doctors');
+                const res = await signedFetch('/api/admin/doctors');
                 if (!res.ok) throw new Error();
                 const doctors = await res.json();
 
@@ -456,7 +457,7 @@
         async function loadAdminTechnicians() {
             const tbody = document.getElementById('admin-technicians-table-body');
             try {
-                const res = await fetch('/api/admin/technicians');
+                const res = await signedFetch('/api/admin/technicians');
                 if (!res.ok) throw new Error();
                 const techs = await res.json();
 
@@ -483,7 +484,7 @@
         async function loadAdminPatients() {
             const tbody = document.getElementById('admin-patients-table-body');
             try {
-                const res = await fetch('/api/admin/patients');
+                const res = await signedFetch('/api/admin/patients');
                 if (!res.ok) throw new Error();
                 const patients = await res.json();
 

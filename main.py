@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from database import init_db, get_db
 import models
 import schemas
+from encryption import hash_cnic
+from hmac_middleware import HMACVerificationMiddleware
+from security import hash_password, verify_password
 from seed import seed_database
 
 # Initialize database schema
@@ -19,9 +22,11 @@ except Exception as e:
 
 app = FastAPI(
     title="Pathology Laboratory Management System",
-    description="Multi-role Pathology Portal: Admin, Doctor, Lab Technician, and Patient (Baseline Unencrypted)",
+    description="Multi-role Pathology Portal: Admin, Doctor, Lab Technician, and Patient",
     version="1.0.0"
 )
+
+app.add_middleware(HMACVerificationMiddleware)
 
 # Mount static folder
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -61,18 +66,18 @@ def serve_patient_dashboard():
     return FileResponse(os.path.join(STATIC_DIR, "patient_dashboard.html"))
 
 
-# ================= UNIFIED AUTHENTICATION (PLAIN TEXT BASELINE) =================
+# ================= UNIFIED AUTHENTICATION (ARGON2ID) =================
 
 @app.post("/api/auth/login", response_model=schemas.AuthResponse)
 def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     """
     Unified Login:
-    Checks credentials across Doctors, Lab Technicians, and Patients in plain text.
+    Verifies credentials across Doctors, Lab Technicians, and Patients using Argon2id.
     Redirects to the corresponding portal.
     """
     # 1. Check Doctors table
     doctor = db.query(models.Doctor).filter(models.Doctor.username == creds.username).first()
-    if doctor and doctor.password == creds.password:
+    if doctor and verify_password(doctor.password, creds.password):
         return schemas.AuthResponse(
             message="Doctor login successful",
             role="doctor",
@@ -86,7 +91,7 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
 
     # 2. Check Lab Technicians table
     technician = db.query(models.Technician).filter(models.Technician.username == creds.username).first()
-    if technician and technician.password == creds.password:
+    if technician and verify_password(technician.password, creds.password):
         return schemas.AuthResponse(
             message="Lab Technician login successful",
             role="technician",
@@ -100,7 +105,7 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
 
     # 3. Check Patients table
     patient = db.query(models.Patient).filter(models.Patient.username == creds.username).first()
-    if patient and patient.password == creds.password:
+    if patient and verify_password(patient.password, creds.password):
         return schemas.AuthResponse(
             message="Patient login successful",
             role="patient",
@@ -135,10 +140,11 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
     new_patient = models.Patient(
         name=data.name,
         cnic=data.cnic,
+        cnic_hash=hash_cnic(data.cnic),
         contact=data.contact,
         medical_history=data.medical_history or "",
         username=data.username,
-        password=data.password  # Plain text baseline
+        password=hash_password(data.password)
     )
     db.add(new_patient)
     db.commit()
@@ -163,7 +169,7 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
 @app.post("/api/auth/admin/login", response_model=schemas.AuthResponse)
 def login_admin(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     admin = db.query(models.Admin).filter(models.Admin.username == creds.username).first()
-    if not admin or admin.password != creds.password:
+    if not admin or not verify_password(admin.password, creds.password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Admin username or password"
@@ -188,7 +194,7 @@ def admin_create_doctor(doctor_data: schemas.DoctorCreate, db: Session = Depends
 
     new_doctor = models.Doctor(
         username=doctor_data.username,
-        password=doctor_data.password,  # Plain text baseline
+        password=hash_password(doctor_data.password),
         name=doctor_data.name,
         specialization=doctor_data.specialization or "General Pathology"
     )
@@ -211,7 +217,7 @@ def admin_create_technician(tech_data: schemas.TechnicianCreate, db: Session = D
 
     new_technician = models.Technician(
         username=tech_data.username,
-        password=tech_data.password,  # Plain text baseline
+        password=hash_password(tech_data.password),
         name=tech_data.name,
         department=tech_data.department or "Clinical Diagnostics Lab"
     )
@@ -341,6 +347,7 @@ def doctor_create_patient(data: schemas.PatientCreateDoctor, db: Session = Depen
     new_patient = models.Patient(
         name=data.name,
         cnic=data.cnic,
+        cnic_hash=hash_cnic(data.cnic),
         contact=data.contact,
         medical_history=data.medical_history or ""
     )
@@ -364,10 +371,10 @@ def search_patient(
         )
 
     query = db.query(models.Patient)
-    
-    # Direct case-insensitive search
+
+    # Exact-match lookup on deterministic CNIC hash (since cnic column is encrypted)
     if cnic:
-        query = query.filter(models.Patient.cnic.ilike(f"%{cnic.strip()}%"))
+        query = query.filter(models.Patient.cnic_hash == hash_cnic(cnic))
 
     if name:
         query = query.filter(models.Patient.name.ilike(f"%{name.strip()}%"))
