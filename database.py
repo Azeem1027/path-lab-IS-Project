@@ -14,7 +14,7 @@ if os.path.exists(env_path):
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL", 
-    "postgresql+psycopg2://postgres:12345678@127.0.0.1:5432/pathology_db"
+    "postgresql+psycopg://postgres:12345678@127.0.0.1:5432/pathology_db"
 )
 
 # SQLAlchemy engine and session factory
