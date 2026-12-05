@@ -8,11 +8,14 @@ Foundational, unencrypted, and unhashed baseline web application for the Patholo
 
 ### 🌐 1. Public Portal (`/`)
 - **Unified Login:** A single sign-in interface for **Doctors**, **Lab Technicians**, and **Patients**.
-  - Checks credentials in plain text across:
+  - Checks credentials across:
     1. `doctors` table → Redirects to `/doctor-dashboard`
     2. `technicians` table → Redirects to `/technician-dashboard`
-    3. `patients` table → Redirects to `/patient-dashboard`
-- **Patient Sign-Up:** Only patients can register new accounts online (Name, CNIC, Contact, Medical History, Username, Password).
+    3. `patients` table → Triggers **2-Step Patient Verification**:
+       - **Step 1 (Email 2FA):** Sends a 6-digit OTP verification code to the patient's registered email (`POST /api/auth/login` → `POST /api/auth/verify-2fa`).
+       - **Step 2 (CAPTCHA):** After 2FA verification succeeds, displays a distorted SVG CAPTCHA challenge (`POST /api/auth/verify-captcha`). Once solved, redirects to `/patient-dashboard`.
+- **Patient Sign-Up:** Only patients can register new accounts online (Name, Email, CNIC, Contact, Medical History, Username, Password).
+  - Enforces password complexity: **at least 8 characters and at least 1 special character**.
 - **Admin Link:** Separate link in footer pointing to `/admin`.
 
 ### 🛡️ 2. Administrator Portal (`/admin`)
@@ -44,7 +47,7 @@ Foundational, unencrypted, and unhashed baseline web application for the Patholo
 | **Admin** | `admin` | `admin123` | [http://localhost:8000/admin](http://localhost:8000/admin) |
 | **Doctor** | `dr_smith` | `doctor123` | [http://localhost:8000](http://localhost:8000) (routes to Doctor Dashboard) |
 | **Lab Technician** | `tech_alex` | `tech123` | [http://localhost:8000](http://localhost:8000) (routes to Technician Dashboard) |
-| **Patient** | `john_doe` | `patient123` | [http://localhost:8000](http://localhost:8000) (routes to Patient Dashboard) |
+| **Patient** | `john_doe` | `Patient@123` | [http://localhost:8000](http://localhost:8000) (Email 2FA + CAPTCHA → Patient Dashboard) |
 
 ---
 

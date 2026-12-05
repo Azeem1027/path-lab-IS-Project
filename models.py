@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -41,6 +41,7 @@ class Patient(Base):
     # Credentials for patient online portal (plain text baseline)
     username = Column(String, unique=True, index=True, nullable=True)
     password = Column(String, nullable=True)
+    email = Column(String, unique=True, index=True, nullable=True)
 
     # Demographic & Clinical Information (stored as plain text)
     name = Column(String, nullable=False)
@@ -51,6 +52,22 @@ class Patient(Base):
 
     # Relationships
     appointments = relationship("Appointment", back_populates="patient", cascade="all, delete-orphan")
+    login_challenges = relationship("LoginChallenge", back_populates="patient", cascade="all, delete-orphan")
+
+
+class LoginChallenge(Base):
+    __tablename__ = "login_challenges"
+
+    id = Column(Integer, primary_key=True, index=True)
+    challenge_id = Column(String, unique=True, index=True, nullable=False)
+    patient_id = Column(Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False)
+    otp_code = Column(String(6), nullable=False)
+    otp_verified = Column(Boolean, default=False, nullable=False)
+    captcha_text = Column(String(16), nullable=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    patient = relationship("Patient", back_populates="login_challenges")
 
 
 class Appointment(Base):

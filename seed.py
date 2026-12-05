@@ -59,7 +59,8 @@ def seed_database():
         if not patient:
             patient = models.Patient(
                 username="john_doe",
-                password="patient123",
+                password="Patient@123",
+                email="john.doe@example.com",
                 name="John Doe",
                 cnic="42101-1234567-1",
                 contact="+92 300 1234567",
@@ -68,7 +69,7 @@ def seed_database():
             db.add(patient)
             db.commit()
             db.refresh(patient)
-            print("✓ Sample Patient seeded: 'John Doe' (CNIC: 42101-1234567-1)")
+            print("✓ Sample Patient seeded: 'John Doe' (email: john.doe@example.com, CNIC: 42101-1234567-1)")
 
             # Seed a sample appointment & result for John Doe
             sample_appt = models.Appointment(
@@ -93,7 +94,10 @@ def seed_database():
             db.commit()
             print("✓ Sample Appointment and Completed Test Result attached to John Doe.")
         else:
-            patient.password = "patient123"
+            if not patient.email:
+                patient.email = "john.doe@example.com"
+            if not patient.password or patient.password == "patient123":
+                patient.password = "Patient@123"
             patient.cnic = "42101-1234567-1"
             patient.contact = "+92 300 1234567"
             patient.medical_history = "Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."

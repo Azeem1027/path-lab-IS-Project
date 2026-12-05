@@ -1,14 +1,25 @@
 import os
+import hmac
+import secrets
+from datetime import datetime, timedelta
 from typing import List, Optional
 from fastapi import FastAPI, Depends, HTTPException, status, Query
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from database import init_db, get_db
 import models
 import schemas
 from seed import seed_database
+from auth_service import (
+    validate_password_strength,
+    is_valid_email,
+    mask_email,
+    generate_otp_code,
+    send_otp_email,
+    generate_captcha_challenge,
+)
 
 # Initialize database schema
 try:
@@ -19,8 +30,8 @@ except Exception as e:
 
 app = FastAPI(
     title="Pathology Laboratory Management System",
-    description="Multi-role Pathology Portal: Admin, Doctor, Lab Technician, and Patient (Baseline Unencrypted)",
-    version="1.0.0"
+    description="Multi-role Pathology Portal with Patient Email 2FA & CAPTCHA Verification",
+    version="2.0.0"
 )
 
 # Mount static folder
@@ -61,19 +72,21 @@ def serve_patient_dashboard():
     return FileResponse(os.path.join(STATIC_DIR, "patient_dashboard.html"))
 
 
-# ================= UNIFIED AUTHENTICATION (PLAIN TEXT BASELINE) =================
+# ================= UNIFIED AUTHENTICATION & PATIENT 2FA + CAPTCHA =================
 
 @app.post("/api/auth/login", response_model=schemas.AuthResponse)
 def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     """
     Unified Login:
-    Checks credentials across Doctors, Lab Technicians, and Patients in plain text.
-    Redirects to the corresponding portal.
+    - Doctors & Lab Technicians log in directly.
+    - Patients pass Step 1 (username/password) and receive a 6-digit 2FA OTP via email,
+      followed by a CAPTCHA challenge after OTP verification.
     """
     # 1. Check Doctors table
     doctor = db.query(models.Doctor).filter(models.Doctor.username == creds.username).first()
     if doctor and doctor.password == creds.password:
         return schemas.AuthResponse(
+            status="authenticated",
             message="Doctor login successful",
             role="doctor",
             user={
@@ -88,6 +101,7 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     technician = db.query(models.Technician).filter(models.Technician.username == creds.username).first()
     if technician and technician.password == creds.password:
         return schemas.AuthResponse(
+            status="authenticated",
             message="Lab Technician login successful",
             role="technician",
             user={
@@ -98,18 +112,48 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
             }
         )
 
-    # 3. Check Patients table
+    # 3. Check Patients table -> Initiate Email 2FA
     patient = db.query(models.Patient).filter(models.Patient.username == creds.username).first()
     if patient and patient.password == creds.password:
+        if not patient.email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No email address is registered for this patient account. Contact admin."
+            )
+
+        # Remove any stale challenges for this patient
+        db.query(models.LoginChallenge).filter(
+            models.LoginChallenge.patient_id == patient.id
+        ).delete()
+
+        otp_code = generate_otp_code()
+        challenge_id = secrets.token_urlsafe(24)
+        challenge = models.LoginChallenge(
+            challenge_id=challenge_id,
+            patient_id=patient.id,
+            otp_code=otp_code,
+            otp_verified=False,
+            expires_at=datetime.utcnow() + timedelta(minutes=5),
+        )
+        db.add(challenge)
+        db.commit()
+
+        email_delivered, dev_otp = send_otp_email(patient.email, patient.name, otp_code)
+        masked = mask_email(patient.email)
+        msg = (
+            f"A 6-digit verification code has been sent to {masked}."
+            if email_delivered
+            else f"A 6-digit verification code was generated for {masked}."
+        )
+
         return schemas.AuthResponse(
-            message="Patient login successful",
+            status="2fa_required",
+            message=msg,
             role="patient",
-            user={
-                "id": patient.id,
-                "username": patient.username,
-                "name": patient.name,
-                "cnic": patient.cnic
-            }
+            challenge_id=challenge_id,
+            masked_email=masked,
+            email_delivered=email_delivered,
+            dev_otp=dev_otp,
         )
 
     # 4. None matched
@@ -119,25 +163,223 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     )
 
 
+@app.post("/api/auth/verify-2fa", response_model=schemas.AuthResponse)
+def verify_patient_2fa(payload: schemas.Verify2FARequest, db: Session = Depends(get_db)):
+    """Step 2 of Patient Login: Verify 6-digit Email OTP and issue CAPTCHA challenge."""
+    challenge = db.query(models.LoginChallenge).filter(
+        models.LoginChallenge.challenge_id == payload.challenge_id
+    ).first()
+
+    if not challenge:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session not found or expired. Please sign in again."
+        )
+
+    if datetime.utcnow() > challenge.expires_at:
+        db.delete(challenge)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code has expired. Please sign in again."
+        )
+
+    submitted_otp = payload.otp_code.strip()
+    if len(submitted_otp) != 6 or not hmac.compare_digest(submitted_otp, challenge.otp_code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid 6-digit verification code. Please check your email and try again."
+        )
+
+    # OTP verified -> generate CAPTCHA challenge
+    captcha_text, captcha_image = generate_captcha_challenge()
+    challenge.otp_verified = True
+    challenge.captcha_text = captcha_text
+    db.commit()
+
+    return schemas.AuthResponse(
+        status="captcha_required",
+        message="Email 2FA verified! Please complete the CAPTCHA below to access your portal.",
+        role="patient",
+        challenge_id=challenge.challenge_id,
+        captcha_image=captcha_image,
+    )
+
+
+@app.post("/api/auth/resend-2fa", response_model=schemas.AuthResponse)
+def resend_patient_2fa(payload: schemas.ChallengeIdRequest, db: Session = Depends(get_db)):
+    """Resends a fresh 6-digit 2FA code to the patient's email."""
+    challenge = db.query(models.LoginChallenge).filter(
+        models.LoginChallenge.challenge_id == payload.challenge_id
+    ).first()
+
+    if not challenge or not challenge.patient:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session expired. Please sign in again."
+        )
+
+    new_otp = generate_otp_code()
+    challenge.otp_code = new_otp
+    challenge.otp_verified = False
+    challenge.captcha_text = None
+    challenge.expires_at = datetime.utcnow() + timedelta(minutes=5)
+    db.commit()
+
+    patient = challenge.patient
+    email_delivered, dev_otp = send_otp_email(patient.email, patient.name, new_otp)
+    masked = mask_email(patient.email)
+
+    return schemas.AuthResponse(
+        status="2fa_required",
+        message=f"A new 6-digit verification code has been sent to {masked}.",
+        role="patient",
+        challenge_id=challenge.challenge_id,
+        masked_email=masked,
+        email_delivered=email_delivered,
+        dev_otp=dev_otp,
+    )
+
+
+@app.post("/api/auth/refresh-captcha", response_model=schemas.AuthResponse)
+def refresh_patient_captcha(payload: schemas.ChallengeIdRequest, db: Session = Depends(get_db)):
+    """Generates a new distorted CAPTCHA image after 2FA has been verified."""
+    challenge = db.query(models.LoginChallenge).filter(
+        models.LoginChallenge.challenge_id == payload.challenge_id
+    ).first()
+
+    if not challenge or datetime.utcnow() > challenge.expires_at:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session expired. Please sign in again."
+        )
+
+    if not challenge.otp_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email 2FA must be verified before requesting a CAPTCHA."
+        )
+
+    captcha_text, captcha_image = generate_captcha_challenge()
+    challenge.captcha_text = captcha_text
+    db.commit()
+
+    return schemas.AuthResponse(
+        status="captcha_required",
+        message="CAPTCHA refreshed.",
+        role="patient",
+        challenge_id=challenge.challenge_id,
+        captcha_image=captcha_image,
+    )
+
+
+@app.post("/api/auth/verify-captcha", response_model=schemas.AuthResponse)
+def verify_patient_captcha(payload: schemas.VerifyCaptchaRequest, db: Session = Depends(get_db)):
+    """Step 3 of Patient Login: Verify CAPTCHA and finalize authentication."""
+    challenge = db.query(models.LoginChallenge).filter(
+        models.LoginChallenge.challenge_id == payload.challenge_id
+    ).first()
+
+    if not challenge:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session not found or expired. Please sign in again."
+        )
+
+    if datetime.utcnow() > challenge.expires_at:
+        db.delete(challenge)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session expired. Please sign in again."
+        )
+
+    if not challenge.otp_verified or not challenge.captcha_text:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Two-factor authentication must be completed first."
+        )
+
+    user_input = payload.captcha_input.strip().upper()
+    expected = challenge.captcha_text.strip().upper()
+
+    if not user_input or not hmac.compare_digest(user_input, expected):
+        # Rotate CAPTCHA on failed attempt to prevent automated guessing
+        new_text, new_image = generate_captcha_challenge()
+        challenge.captcha_text = new_text
+        db.commit()
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={
+                "detail": "Incorrect CAPTCHA characters. Please try the new CAPTCHA.",
+                "captcha_image": new_image,
+            }
+        )
+
+    patient = challenge.patient
+    # Consume challenge so it cannot be replayed
+    db.delete(challenge)
+    db.commit()
+
+    return schemas.AuthResponse(
+        status="authenticated",
+        message="Patient login verified successfully",
+        role="patient",
+        user={
+            "id": patient.id,
+            "username": patient.username,
+            "name": patient.name,
+            "cnic": patient.cnic,
+            "email": patient.email,
+        }
+    )
+
+
 # Patient Sign-Up (Only Patients can register themselves)
 @app.post("/api/auth/signup", response_model=schemas.AuthResponse, status_code=status.HTTP_201_CREATED)
 @app.post("/api/auth/patient/register", response_model=schemas.AuthResponse, status_code=status.HTTP_201_CREATED)
 def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(get_db)):
-    # Verify username uniqueness across patients, doctors, and technicians
-    if (db.query(models.Patient).filter(models.Patient.username == data.username).first() or
-        db.query(models.Doctor).filter(models.Doctor.username == data.username).first() or
-        db.query(models.Technician).filter(models.Technician.username == data.username).first()):
+    clean_email = data.email.strip().lower()
+    clean_username = data.username.strip()
+
+    # 1. Validate email format
+    if not is_valid_email(clean_email):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid email address."
+        )
+
+    # 2. Enforce password policy (min 8 chars + at least 1 special character)
+    password_error = validate_password_strength(data.password)
+    if password_error:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=password_error
+        )
+
+    # 3. Verify username uniqueness across patients, doctors, and technicians
+    if (db.query(models.Patient).filter(models.Patient.username == clean_username).first() or
+        db.query(models.Doctor).filter(models.Doctor.username == clean_username).first() or
+        db.query(models.Technician).filter(models.Technician.username == clean_username).first()):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Username is already taken. Please choose another username."
         )
 
+    # 4. Verify email uniqueness among patients
+    if db.query(models.Patient).filter(models.Patient.email == clean_email).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="An account with this email address already exists."
+        )
+
     new_patient = models.Patient(
-        name=data.name,
-        cnic=data.cnic,
-        contact=data.contact,
+        name=data.name.strip(),
+        cnic=data.cnic.strip(),
+        contact=data.contact.strip(),
+        email=clean_email,
         medical_history=data.medical_history or "",
-        username=data.username,
+        username=clean_username,
         password=data.password  # Plain text baseline
     )
     db.add(new_patient)
@@ -145,13 +387,15 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
     db.refresh(new_patient)
 
     return schemas.AuthResponse(
-        message="Patient account created successfully",
+        status="created",
+        message="Patient account created successfully! Please sign in to verify your email (2FA) and CAPTCHA.",
         role="patient",
         user={
             "id": new_patient.id,
             "username": new_patient.username,
             "name": new_patient.name,
-            "cnic": new_patient.cnic
+            "cnic": new_patient.cnic,
+            "email": new_patient.email,
         }
     )
 
@@ -169,6 +413,7 @@ def login_admin(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
             detail="Invalid Admin username or password"
         )
     return schemas.AuthResponse(
+        status="authenticated",
         message="Admin authenticated successfully",
         role="admin",
         user={"id": admin.id, "username": admin.username}
@@ -342,6 +587,7 @@ def doctor_create_patient(data: schemas.PatientCreateDoctor, db: Session = Depen
         name=data.name,
         cnic=data.cnic,
         contact=data.contact,
+        email=data.email.strip().lower() if data.email else None,
         medical_history=data.medical_history or ""
     )
     db.add(new_patient)

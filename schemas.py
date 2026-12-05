@@ -8,14 +8,32 @@ class LoginRequest(BaseModel):
     password: str
 
 class AuthResponse(BaseModel):
+    status: str = "authenticated"
     message: str
-    role: str
-    user: Dict[str, Any]
+    role: Optional[str] = None
+    user: Optional[Dict[str, Any]] = None
+    challenge_id: Optional[str] = None
+    masked_email: Optional[str] = None
+    email_delivered: Optional[bool] = None
+    dev_otp: Optional[str] = None
+    captcha_image: Optional[str] = None
+
+class Verify2FARequest(BaseModel):
+    challenge_id: str
+    otp_code: str
+
+class ChallengeIdRequest(BaseModel):
+    challenge_id: str
+
+class VerifyCaptchaRequest(BaseModel):
+    challenge_id: str
+    captcha_input: str
 
 class PatientRegisterRequest(BaseModel):
     name: str
     cnic: str
     contact: str
+    email: str
     medical_history: Optional[str] = ""
     username: str
     password: str
@@ -58,11 +76,13 @@ class PatientCreateDoctor(BaseModel):
     name: str
     cnic: str
     contact: str
+    email: Optional[str] = None
     medical_history: Optional[str] = ""
 
 class PatientResponse(BaseModel):
     id: int
     username: Optional[str] = None
+    email: Optional[str] = None
     name: str
     cnic: str
     contact: str

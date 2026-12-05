@@ -27,7 +27,7 @@
             <div id="auth-alert" class="alert hidden"></div>
 
             <!-- ============================================== -->
-            <!-- 1. UNIFIED LOGIN FORM (DOCTOR & PATIENT)       -->
+            <!-- 1A. UNIFIED LOGIN FORM (STEP 1: CREDENTIALS)   -->
             <!-- ============================================== -->
             <form id="form-login" class="auth-form" onsubmit="handleUnifiedLogin(event)">
                 <div class="form-group">
@@ -46,7 +46,77 @@
                     <div>💡 <strong>Automatic Role Detection:</strong></div>
                     <div>Doctor: <code>dr_smith</code> / <code>doctor123</code></div>
                     <div>Lab Technician: <code>tech_alex</code> / <code>tech123</code></div>
-                    <div>Patient: <code>john_doe</code> / <code>patient123</code> (or sign up below)</div>
+                    <div>Patient (2FA + CAPTCHA): <code>john_doe</code> / <code>Patient@123</code></div>
+                </div>
+            </form>
+
+            <!-- ============================================== -->
+            <!-- 1B. PATIENT 2FA VERIFICATION (STEP 2: EMAIL)   -->
+            <!-- ============================================== -->
+            <form id="form-2fa" class="auth-form hidden" onsubmit="handleVerify2FA(event)">
+                <div class="security-step-header">
+                    <span class="step-badge">Step 1 of 2 • Email 2FA</span>
+                    <h3>Two-Factor Authentication</h3>
+                    <p id="twofa-subtitle" class="text-muted">Enter the 6-digit verification code sent to your email.</p>
+                </div>
+
+                <div id="dev-otp-banner" class="dev-otp-box hidden"></div>
+
+                <div class="form-group">
+                    <label for="twofa-code">6-Digit Verification Code *</label>
+                    <input
+                        type="text"
+                        id="twofa-code"
+                        class="otp-input"
+                        placeholder="000000"
+                        maxlength="6"
+                        inputmode="numeric"
+                        pattern="[0-9]{6}"
+                        required
+                        autocomplete="one-time-code"
+                    >
+                </div>
+
+                <button type="submit" id="btn-verify-2fa" class="btn btn-primary">Verify 6-Digit Code</button>
+
+                <div class="inline-actions">
+                    <button type="button" id="btn-resend-2fa" class="btn btn-sm btn-outline" onclick="handleResend2FA()">↻ Resend Code</button>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Back to Sign In</button>
+                </div>
+            </form>
+
+            <!-- ============================================== -->
+            <!-- 1C. PATIENT CAPTCHA CHALLENGE (STEP 3)         -->
+            <!-- ============================================== -->
+            <form id="form-captcha" class="auth-form hidden" onsubmit="handleVerifyCaptcha(event)">
+                <div class="security-step-header">
+                    <span class="step-badge step-badge-success">Step 2 of 2 • Human Verification</span>
+                    <h3>Security CAPTCHA</h3>
+                    <p class="text-muted">2FA verified! Enter the characters shown in the image below to complete login.</p>
+                </div>
+
+                <div class="captcha-box">
+                    <img id="captcha-img" src="" alt="Security CAPTCHA">
+                    <button type="button" id="btn-refresh-captcha" class="btn btn-sm btn-outline" onclick="handleRefreshCaptcha()" title="Get a new CAPTCHA">↻ New Code</button>
+                </div>
+
+                <div class="form-group">
+                    <label for="captcha-input">Enter CAPTCHA Characters *</label>
+                    <input
+                        type="text"
+                        id="captcha-input"
+                        class="captcha-text-input"
+                        placeholder="Type the 6 characters above"
+                        maxlength="8"
+                        required
+                        autocomplete="off"
+                    >
+                </div>
+
+                <button type="submit" id="btn-verify-captcha" class="btn btn-secondary">Verify CAPTCHA & Complete Login</button>
+
+                <div class="inline-actions">
+                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Cancel & Start Over</button>
                 </div>
             </form>
 
@@ -57,6 +127,12 @@
                 <div class="form-group">
                     <label for="signup-name">Full Name *</label>
                     <input type="text" id="signup-name" placeholder="e.g. Jane Doe" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="signup-email">Email Address *</label>
+                    <input type="email" id="signup-email" placeholder="e.g. jane.doe@gmail.com" required autocomplete="email">
+                    <small class="input-hint">Used to send your 6-digit 2FA verification code on login.</small>
                 </div>
 
                 <div class="form-group">
@@ -81,7 +157,8 @@
 
                 <div class="form-group">
                     <label for="signup-password">Choose Password *</label>
-                    <input type="password" id="signup-password" placeholder="Choose a password" required autocomplete="new-password">
+                    <input type="password" id="signup-password" placeholder="Min 8 chars & 1 special character (e.g. Pass@123)" required autocomplete="new-password">
+                    <small class="input-hint">Must be at least 8 characters long and contain a special character (!@#$%^&*).</small>
                 </div>
 
                 <button type="submit" id="btn-signup" class="btn btn-secondary">Create Patient Account</button>
@@ -93,8 +170,8 @@
             </div>
 
             <div class="footer-note">
-                <span class="badge warning">Foundational Baseline</span>
-                <p>System architecture mode: Plain text storage for subsequent Argon2id & AES-256 implementation.</p>
+                <span class="badge warning">Patient Login Security Enabled</span>
+                <p>Patient accounts use password complexity rules, Email 2FA (6-digit OTP), and CAPTCHA verification.</p>
             </div>
         </div>
     </div>
