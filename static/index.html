@@ -51,13 +51,13 @@
             </form>
 
             <!-- ============================================== -->
-            <!-- 1B. PATIENT 2FA VERIFICATION (STEP 2: EMAIL)   -->
+            <!-- 1B. 2FA VERIFICATION (AUTHENTICATOR OR EMAIL)  -->
             <!-- ============================================== -->
             <form id="form-2fa" class="auth-form hidden" onsubmit="handleVerify2FA(event)">
                 <div class="security-step-header">
-                    <span class="step-badge">Step 1 of 2 • Email 2FA</span>
-                    <h3>Two-Factor Authentication</h3>
-                    <p id="twofa-subtitle" class="text-muted">Enter the 6-digit verification code sent to your email.</p>
+                    <span id="twofa-step-badge" class="step-badge">Step 1 of 2 • Authenticator App</span>
+                    <h3 id="twofa-title">Two-Factor Authentication</h3>
+                    <p id="twofa-subtitle" class="text-muted">Enter the 6-digit verification code.</p>
                 </div>
 
                 <div id="dev-otp-banner" class="dev-otp-box hidden"></div>
@@ -80,8 +80,10 @@
                 <button type="submit" id="btn-verify-2fa" class="btn btn-primary">Verify 6-Digit Code</button>
 
                 <div class="inline-actions">
-                    <button type="button" id="btn-resend-2fa" class="btn btn-sm btn-outline" onclick="handleResend2FA()">↻ Resend Code</button>
-                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Back to Sign In</button>
+                    <button type="button" id="btn-resend-2fa" class="btn btn-sm btn-outline hidden" onclick="handleResend2FA()">↻ Resend Email Code</button>
+                    <button type="button" id="btn-switch-email" class="btn btn-sm btn-outline hidden" onclick="handleSwitch2FAMethod('email')">📧 Use Email Instead</button>
+                    <button type="button" id="btn-switch-totp" class="btn btn-sm btn-outline hidden" onclick="handleSwitch2FAMethod('authenticator')">📱 Use Authenticator App</button>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Back</button>
                 </div>
             </form>
 
@@ -161,8 +163,37 @@
                     <small class="input-hint">Must be at least 8 characters long and contain a special character (!@#$%^&*).</small>
                 </div>
 
+                <div class="form-group">
+                    <label for="signup-2fa-method">Two-Factor Authentication (2FA) Method *</label>
+                    <select id="signup-2fa-method" required>
+                        <option value="authenticator">📱 Authenticator App (Google / Microsoft Authenticator)</option>
+                        <option value="email">📧 Email 6-Digit Verification Code</option>
+                    </select>
+                </div>
+
                 <button type="submit" id="btn-signup" class="btn btn-secondary">Create Patient Account</button>
             </form>
+
+            <!-- ============================================== -->
+            <!-- 2B. AUTHENTICATOR QR SETUP AFTER SIGN-UP       -->
+            <!-- ============================================== -->
+            <div id="signup-totp-setup" class="auth-form hidden">
+                <div class="security-step-header">
+                    <span class="step-badge step-badge-success">Account Created • Setup 2FA</span>
+                    <h3>Scan Authenticator QR Code</h3>
+                    <p class="text-muted">Open Google Authenticator, Microsoft Authenticator, or Authy and scan this QR code before signing in.</p>
+                </div>
+
+                <div class="qr-setup-box">
+                    <img id="signup-totp-qr" src="" alt="Authenticator QR Code">
+                    <div class="qr-secret-row">
+                        <span class="text-muted">Manual Entry Key:</span>
+                        <code id="signup-totp-secret"></code>
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" onclick="finishSignupTotpSetup()">I've Scanned the Code → Sign In</button>
+            </div>
 
             <!-- Separate Admin Link in Footer -->
             <div class="admin-link-wrapper">

@@ -1,6 +1,7 @@
 // Client Controller: Unified Login (with Patient Email 2FA + CAPTCHA) & Patient Sign-Up
 
 let activeChallengeId = null;
+let pendingSignupUsername = '';
 
 // Tab switcher (Sign In <-> Patient Sign Up)
 function switchAuthTab(tab) {
@@ -8,6 +9,7 @@ function switchAuthTab(tab) {
     const twofaForm = document.getElementById('form-2fa');
     const captchaForm = document.getElementById('form-captcha');
     const signupForm = document.getElementById('form-signup');
+    const signupQrPanel = document.getElementById('signup-totp-setup');
     const tabLogin = document.getElementById('tab-btn-login');
     const tabSignup = document.getElementById('tab-btn-signup');
     const alertBox = document.getElementById('auth-alert');
@@ -18,6 +20,7 @@ function switchAuthTab(tab) {
     // Always hide multi-step panels when switching tabs
     twofaForm.classList.add('hidden');
     captchaForm.classList.add('hidden');
+    if (signupQrPanel) signupQrPanel.classList.add('hidden');
 
     if (tab === 'login') {
         activeChallengeId = null;
@@ -99,16 +102,11 @@ async function handleUnifiedLogin(e) {
         if (!res.ok) {
             showAlert(data.detail || 'Invalid username or password.');
         } else if (data.status === '2fa_required') {
-            // Patient credentials verified -> show Step 2 (6-digit Email 2FA)
             activeChallengeId = data.challenge_id;
             document.getElementById('form-login').classList.add('hidden');
             document.getElementById('form-2fa').classList.remove('hidden');
-            document.getElementById('twofa-code').value = '';
-            document.getElementById('twofa-subtitle').textContent =
-                `Enter the 6-digit verification code sent to ${data.masked_email || 'your email'}.`;
-
-            updateDevOtpBanner(data);
-            showAlert(data.message || '6-digit verification code sent to your email.', 'success');
+            renderTwoFAStep(data);
+            showAlert(data.message || 'Verification required.', 'success');
             document.getElementById('twofa-code').focus();
         } else {
             redirectAuthenticatedUser(data);
@@ -118,6 +116,60 @@ async function handleUnifiedLogin(e) {
     } finally {
         btn.disabled = false;
         btn.textContent = 'Sign In';
+    }
+}
+
+function renderTwoFAStep(data) {
+    document.getElementById('twofa-code').value = '';
+    const badge = document.getElementById('twofa-step-badge');
+    const subtitle = document.getElementById('twofa-subtitle');
+    const resendBtn = document.getElementById('btn-resend-2fa');
+    const switchEmailBtn = document.getElementById('btn-switch-email');
+    const switchTotpBtn = document.getElementById('btn-switch-totp');
+
+    if (data.auth_method === 'authenticator') {
+        badge.textContent = 'Step 1 of 2 • Authenticator App';
+        subtitle.textContent = 'Open Google Authenticator, Microsoft Authenticator, or Authy and enter the 6-digit code.';
+        resendBtn.classList.add('hidden');
+        switchTotpBtn.classList.add('hidden');
+        if (data.masked_email) {
+            switchEmailBtn.classList.remove('hidden');
+        } else {
+            switchEmailBtn.classList.add('hidden');
+        }
+        document.getElementById('dev-otp-banner').classList.add('hidden');
+    } else {
+        badge.textContent = 'Step 1 of 2 • Email 2FA';
+        subtitle.textContent = `Enter the 6-digit verification code sent to ${data.masked_email || 'your email'}.`;
+        resendBtn.classList.remove('hidden');
+        switchEmailBtn.classList.add('hidden');
+        if (data.totp_enabled) {
+            switchTotpBtn.classList.remove('hidden');
+        } else {
+            switchTotpBtn.classList.add('hidden');
+        }
+        updateDevOtpBanner(data);
+    }
+}
+
+async function handleSwitch2FAMethod(method) {
+    if (!activeChallengeId) return;
+    try {
+        const res = await signedFetch('/api/auth/switch-2fa-method', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ challenge_id: activeChallengeId, method })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            showAlert(data.detail || 'Could not switch 2FA method.');
+        } else {
+            renderTwoFAStep(data);
+            showAlert(data.message, 'success');
+            document.getElementById('twofa-code').focus();
+        }
+    } catch (err) {
+        showAlert('Network error switching 2FA method.');
     }
 }
 
@@ -301,7 +353,7 @@ function redirectAuthenticatedUser(data) {
         sessionStorage.setItem('doctor_id', data.user.id);
         sessionStorage.setItem('doctor_name', data.user.name);
         setTimeout(() => {
-            window.location.href = `/doctor-dashboard?name=${encodeURIComponent(data.user.name)}`;
+            window.location.href = `/doctor-dashboard?id=${data.user.id}&name=${encodeURIComponent(data.user.name)}`;
         }, 600);
     } else if (data.role === 'technician') {
         showAlert(`Welcome ${data.user.name} (Lab Technician)! Redirecting to Technician Portal...`, 'success');
@@ -336,6 +388,7 @@ async function handlePatientSignUp(e) {
     const history = document.getElementById('signup-history').value.trim();
     const username = document.getElementById('signup-username').value.trim();
     const password = document.getElementById('signup-password').value;
+    const twofaMethod = document.getElementById('signup-2fa-method').value;
     const btn = document.getElementById('btn-signup');
 
     // Enforce password rule on client side before API call
@@ -360,7 +413,8 @@ async function handlePatientSignUp(e) {
                 contact,
                 medical_history: history,
                 username,
-                password
+                password,
+                twofa_method: twofaMethod
             })
         });
 
@@ -371,8 +425,16 @@ async function handlePatientSignUp(e) {
                 ? data.detail.map(item => item.msg).join(' ')
                 : (data.detail || 'Sign up failed. Please check your inputs.');
             showAlert(detailMsg, 'danger');
+        } else if (data.totp_qr && data.totp_secret) {
+            // Show Authenticator QR setup panel right after account creation
+            pendingSignupUsername = username;
+            document.getElementById('form-signup').reset();
+            document.getElementById('form-signup').classList.add('hidden');
+            document.getElementById('signup-totp-qr').src = data.totp_qr;
+            document.getElementById('signup-totp-secret').textContent = data.totp_secret;
+            document.getElementById('signup-totp-setup').classList.remove('hidden');
+            showAlert(data.message, 'success');
         } else {
-            // Account created -> switch to Sign In so patient goes through 2FA + CAPTCHA login flow
             document.getElementById('form-signup').reset();
             switchAuthTab('login');
             document.getElementById('login-username').value = username;
@@ -389,4 +451,15 @@ async function handlePatientSignUp(e) {
         btn.disabled = false;
         btn.textContent = 'Create Patient Account';
     }
+}
+
+function finishSignupTotpSetup() {
+    const uname = pendingSignupUsername;
+    pendingSignupUsername = '';
+    switchAuthTab('login');
+    if (uname) {
+        document.getElementById('login-username').value = uname;
+    }
+    showAlert('Authenticator linked! Enter your username and password to sign in.', 'success');
+    document.getElementById('login-password').focus();
 }

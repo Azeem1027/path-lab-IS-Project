@@ -6,11 +6,16 @@ Authentication Helpers for Patient Registration & Login Security:
 """
 import os
 import re
+import io
 import base64
 import secrets
 import smtplib
 from email.message import EmailMessage
 from typing import Optional, Tuple
+
+import pyotp
+import qrcode
+import qrcode.image.svg
 
 
 # ================= PASSWORD & EMAIL VALIDATION =================
@@ -184,4 +189,47 @@ def generate_captcha_challenge(length: int = 6) -> Tuple[str, str]:
     )
     b64_svg = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
     return code, f"data:image/svg+xml;base64,{b64_svg}"
+
+
+# ================= TOTP AUTHENTICATOR APP (RFC 6238) =================
+
+def generate_totp_secret() -> str:
+    """Generates a cryptographically random Base32 TOTP secret."""
+    return pyotp.random_base32()
+
+
+def generate_totp_qr(secret: str, account_name: str, issuer: str = "PathoCare Lab") -> Tuple[str, str]:
+    """
+    Generates an otpauth:// provisioning URI and a base64 SVG QR code data URI
+    for Google Authenticator, Microsoft Authenticator, Authy, etc.
+    """
+    uri = pyotp.TOTP(secret).provisioning_uri(name=account_name, issuer_name=issuer)
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=2,
+        image_factory=qrcode.image.svg.SvgPathImage,
+    )
+    qr.add_data(uri)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0f172a", back_color="#ffffff")
+    buf = io.BytesIO()
+    img.save(buf)
+    b64_qr = base64.b64encode(buf.getvalue()).decode("utf-8")
+    return uri, f"data:image/svg+xml;base64,{b64_qr}"
+
+
+def verify_totp_code(secret: str, code: str) -> bool:
+    """
+    Verifies a 6-digit TOTP code against the stored Base32 secret.
+    Allows +/- 1 time step (30s) for minor clock skew.
+    """
+    if not secret or not code:
+        return False
+    clean_code = code.strip().replace(" ", "")
+    if not (len(clean_code) == 6 and clean_code.isdigit()):
+        return False
+    return bool(pyotp.TOTP(secret).verify(clean_code, valid_window=1))
+
 

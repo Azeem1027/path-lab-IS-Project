@@ -21,6 +21,8 @@ class Doctor(Base):
     email = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     specialization = Column(String, nullable=True, default="General Pathology")
+    totp_secret = Column(EncryptedString, nullable=True)
+    totp_enabled = Column(Boolean, default=False, nullable=False)
 
 
 class Technician(Base):
@@ -49,6 +51,8 @@ class Patient(Base):
     cnic_hash = Column(String(64), index=True, nullable=True)
     contact = Column(EncryptedString, nullable=False)
     medical_history = Column(EncryptedString, nullable=True, default="")
+    totp_secret = Column(EncryptedString, nullable=True)
+    totp_enabled = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
@@ -62,7 +66,8 @@ class LoginChallenge(Base):
     challenge_id = Column(String, unique=True, index=True, nullable=False)
     user_role = Column(String(20), nullable=False)  # 'doctor' or 'patient'
     user_id = Column(Integer, nullable=False)
-    otp_code = Column(String(6), nullable=False)
+    auth_method = Column(String(20), default="email", nullable=False)  # 'authenticator' or 'email'
+    otp_code = Column(String(6), nullable=True)
     otp_verified = Column(Boolean, default=False, nullable=False)
     captcha_text = Column(String(16), nullable=True)
     expires_at = Column(DateTime, nullable=False)

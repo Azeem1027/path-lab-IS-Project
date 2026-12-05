@@ -15,11 +15,13 @@ Full-stack Pathology Laboratory Management System built with **FastAPI**, **Post
    - All `/api/*` requests require `X-Timestamp` (60-second anti-replay window) and `X-Signature` (`HMAC-SHA256(HMAC_SECRET, "{timestamp}.{body}")`).
 4. **Password Complexity Enforcement (`auth_service.py`):**
    - Enforced on both **Patient Sign-Up** and **Doctor Provisioning** (minimum 8 characters + at least 1 special character).
-5. **Email 2FA (6-Digit OTP) & Distorted SVG CAPTCHA (`auth_service.py`):**
-   - Both **Doctors** and **Patients** undergo a 3-step login flow:
+5. **Dual Two-Factor Authentication (Authenticator App TOTP + Email OTP) & Distorted SVG CAPTCHA (`auth_service.py`):**
+   - Both **Doctors** and **Patients** support **Authenticator App (RFC 6238 TOTP with scannable SVG QR codes for Google/Microsoft Authenticator & Authy)** AND **6-digit Email 2FA** (with runtime fallback switching between the two).
+   - Login flow:
      1. Username & Argon2id password verification
-     2. 6-digit Email 2FA code verification (SMTP or local dev fallback)
+     2. 6-digit Authenticator App TOTP *or* Email 2FA code verification
      3. Server-generated distorted SVG CAPTCHA challenge
+   - Doctors and Patients can also enable, scan, reset, or disable their Authenticator App directly inside their dashboards.
 6. **SPKI Public Key Pinning (`extract_spki.py`, `spki_client.py`):**
    - Utilities for extracting and verifying server certificate SPKI SHA-256 pins against MitM/rogue CAs.
 

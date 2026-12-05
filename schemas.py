@@ -13,6 +13,10 @@ class AuthResponse(BaseModel):
     role: Optional[str] = None
     user: Optional[Dict[str, Any]] = None
     challenge_id: Optional[str] = None
+    auth_method: Optional[str] = None
+    totp_enabled: Optional[bool] = None
+    totp_secret: Optional[str] = None
+    totp_qr: Optional[str] = None
     masked_email: Optional[str] = None
     email_delivered: Optional[bool] = None
     dev_otp: Optional[str] = None
@@ -22,8 +26,21 @@ class Verify2FARequest(BaseModel):
     challenge_id: str
     otp_code: str
 
+class Switch2FARequest(BaseModel):
+    challenge_id: str
+    method: str  # 'authenticator' or 'email'
+
 class ChallengeIdRequest(BaseModel):
     challenge_id: str
+
+class TOTPSetupRequest(BaseModel):
+    role: str
+    user_id: int
+
+class TOTPConfirmRequest(BaseModel):
+    role: str
+    user_id: int
+    totp_code: str
 
 class VerifyCaptchaRequest(BaseModel):
     challenge_id: str
@@ -37,6 +54,7 @@ class PatientRegisterRequest(BaseModel):
     medical_history: Optional[str] = ""
     username: str
     password: str
+    twofa_method: Optional[str] = "authenticator"
 
 
 # ================= DOCTOR SCHEMAS (ADMIN PROVISIONING) =================
@@ -46,6 +64,7 @@ class DoctorCreate(BaseModel):
     email: str
     name: str
     specialization: Optional[str] = "General Pathology"
+    twofa_method: Optional[str] = "authenticator"
 
 class DoctorResponse(BaseModel):
     id: int
@@ -53,6 +72,9 @@ class DoctorResponse(BaseModel):
     email: Optional[str] = None
     name: str
     specialization: Optional[str] = "General Pathology"
+    totp_enabled: Optional[bool] = False
+    totp_secret: Optional[str] = None
+    totp_qr: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

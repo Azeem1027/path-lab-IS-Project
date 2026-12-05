@@ -119,11 +119,27 @@
                                 <input type="text" id="doc-assign-pass" placeholder="Min 8 chars & 1 special char (e.g. Vance@123)" required autocomplete="off">
                                 <small class="input-hint">Must be at least 8 characters long and contain a special character (!@#$%^&*).</small>
                             </div>
+                            <div class="form-group">
+                                <label for="doc-2fa-method">2FA Method *</label>
+                                <select id="doc-2fa-method" required>
+                                    <option value="authenticator">📱 Authenticator App (Generate QR)</option>
+                                    <option value="email">📧 Email 6-Digit Code</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="form-actions" style="margin-top: 16px;">
                             <button type="submit" id="btn-provision-doc" class="btn btn-primary">Create & Provision Doctor</button>
                         </div>
                     </form>
+
+                    <div id="admin-doc-qr-box" class="qr-setup-box hidden" style="margin-top: 18px;">
+                        <strong>Share this Authenticator QR Code with the Doctor:</strong>
+                        <img id="admin-doc-qr-img" src="" alt="Doctor Authenticator QR">
+                        <div class="qr-secret-row">
+                            <span class="text-muted">Manual Entry Key:</span>
+                            <code id="admin-doc-qr-secret"></code>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Doctors List Table Card -->
@@ -141,7 +157,7 @@
                                     <th>Assigned Username</th>
                                     <th>Email (2FA)</th>
                                     <th>Specialization</th>
-                                    <th>Account Status</th>
+                                    <th>2FA Mode</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-doctors-table-body">
@@ -355,9 +371,12 @@
             const specialization = document.getElementById('doc-specialization').value.trim();
             const username = document.getElementById('doc-assign-user').value.trim();
             const password = document.getElementById('doc-assign-pass').value.trim();
+            const twofaMethod = document.getElementById('doc-2fa-method').value;
             const alertBox = document.getElementById('doctor-provision-alert');
+            const qrBox = document.getElementById('admin-doc-qr-box');
             const btn = document.getElementById('btn-provision-doc');
 
+            qrBox.classList.add('hidden');
             const pwdErr = validateStrongPassword(password);
             if (pwdErr) {
                 alertBox.className = 'alert alert-danger';
@@ -373,7 +392,7 @@
                 const res = await signedFetch('/api/admin/doctors', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, email, specialization, username, password })
+                    body: JSON.stringify({ name, email, specialization, username, password, twofa_method: twofaMethod })
                 });
 
                 const data = await res.json();
@@ -384,8 +403,14 @@
                     alertBox.classList.remove('hidden');
                 } else {
                     alertBox.className = 'alert alert-success';
-                    alertBox.textContent = `Doctor account for "${data.name}" created! Username: "${data.username}". They can now log in with Email 2FA from the main portal.`;
+                    alertBox.textContent = `Doctor account for "${data.name}" created! Username: "${data.username}".`;
                     alertBox.classList.remove('hidden');
+
+                    if (data.totp_qr && data.totp_secret) {
+                        document.getElementById('admin-doc-qr-img').src = data.totp_qr;
+                        document.getElementById('admin-doc-qr-secret').textContent = data.totp_secret;
+                        qrBox.classList.remove('hidden');
+                    }
 
                     document.getElementById('doc-fullname').value = '';
                     document.getElementById('doc-email').value = '';
@@ -471,7 +496,7 @@
                         <td><code>${escapeHtml(d.username)}</code></td>
                         <td>${escapeHtml(d.email || 'N/A')}</td>
                         <td>${escapeHtml(d.specialization || 'General')}</td>
-                        <td><span class="badge badge-completed">Active Doctor</span></td>
+                        <td>${d.totp_enabled ? '<span class="badge badge-completed">📱 Authenticator</span>' : '<span class="badge badge-collected">📧 Email 2FA</span>'}</td>
                     </tr>
                 `).join('');
             } catch (err) {

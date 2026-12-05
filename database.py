@@ -35,7 +35,13 @@ def init_db():
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS email_hash VARCHAR(64);"))
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS medical_history TEXT;"))
             conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS cnic_hash VARCHAR(64);"))
+            conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS totp_secret TEXT;"))
+            conn.execute(text("ALTER TABLE patients ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT FALSE;"))
             conn.execute(text("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS email VARCHAR;"))
+            conn.execute(text("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS totp_secret TEXT;"))
+            conn.execute(text("ALTER TABLE doctors ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN DEFAULT FALSE;"))
+            conn.execute(text("ALTER TABLE login_challenges ADD COLUMN IF NOT EXISTS auth_method VARCHAR(20) DEFAULT 'email';"))
+            conn.execute(text("ALTER TABLE login_challenges ALTER COLUMN otp_code DROP NOT NULL;"))
     except Exception:
         pass
 

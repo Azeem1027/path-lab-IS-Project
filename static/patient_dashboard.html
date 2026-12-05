@@ -97,10 +97,48 @@
                 </div>
             </div>
         </div>
+
+        <!-- ============================================== -->
+        <!-- SECTION 3: 2FA AUTHENTICATOR APP SETTINGS      -->
+        <!-- ============================================== -->
+        <div class="dash-card" style="margin-top: 24px;">
+            <div class="card-header-with-badge">
+                <h3>🔐 Two-Factor Authentication (Authenticator App / Email)</h3>
+                <span id="totp-status-badge" class="badge badge-inprogress">Checking status...</span>
+            </div>
+            <p class="text-muted">Use Google Authenticator, Microsoft Authenticator, or Authy for instant 6-digit login codes (or keep Email 2FA as backup).</p>
+
+            <div id="totp-alert" class="alert hidden" style="margin-top: 12px;"></div>
+
+            <div class="inline-actions" style="margin-top: 14px; justify-content: flex-start;">
+                <button type="button" id="btn-totp-setup" class="btn btn-primary" onclick="startTotpSetup()">📱 Setup Authenticator App (QR)</button>
+                <button type="button" id="btn-totp-disable" class="btn btn-outline hidden" onclick="disableTotpSetup()">Disable Authenticator (Use Email 2FA)</button>
+            </div>
+
+            <div id="totp-setup-panel" class="hidden" style="margin-top: 18px;">
+                <div class="totp-settings-grid">
+                    <div class="qr-setup-box">
+                        <img id="totp-qr-img" src="" alt="Patient Authenticator QR Code">
+                        <div class="qr-secret-row">
+                            <span class="text-muted">Manual Entry Key:</span>
+                            <code id="totp-manual-secret"></code>
+                        </div>
+                    </div>
+                    <form onsubmit="confirmTotpSetup(event)" style="flex: 1; min-width: 240px;">
+                        <div class="form-group">
+                            <label for="totp-confirm-code">Enter 6-Digit Code from App to Activate *</label>
+                            <input type="text" id="totp-confirm-code" class="otp-input" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+                        </div>
+                        <button type="submit" id="btn-totp-confirm" class="btn btn-secondary" style="margin-top: 12px;">Verify & Activate Authenticator</button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- Patient Dashboard Logic -->
     <script src="/static/hmac_client.js"></script>
+    <script src="/static/totp_settings.js"></script>
     <script>
         let currentPatientId = null;
 
@@ -122,6 +160,7 @@
             }
 
             loadPatientAppointments();
+            initTotpSettings('patient', currentPatientId);
         });
 
         // Load Patient Appointments and Reports

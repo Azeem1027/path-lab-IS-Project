@@ -22,6 +22,9 @@ from auth_service import (
     generate_otp_code,
     send_otp_email,
     generate_captcha_challenge,
+    generate_totp_secret,
+    generate_totp_qr,
+    verify_totp_code,
 )
 
 # Initialize database schema
@@ -74,25 +77,68 @@ def serve_patient_dashboard():
 
 # ================= HELPER FOR 2FA CHALLENGE ISSUANCE =================
 
-def _issue_2fa_challenge(db: Session, user_role: str, user_id: int, name: str, email: Optional[str]) -> schemas.AuthResponse:
-    if not email:
+def _resolve_challenge_user(db: Session, challenge: models.LoginChallenge):
+    if challenge.user_role == "doctor":
+        return db.query(models.Doctor).filter(models.Doctor.id == challenge.user_id).first()
+    if challenge.user_role == "patient":
+        return db.query(models.Patient).filter(models.Patient.id == challenge.user_id).first()
+    return None
+
+
+def _resolve_user_by_role_id(db: Session, role: str, user_id: int):
+    if role == "doctor":
+        return db.query(models.Doctor).filter(models.Doctor.id == user_id).first()
+    if role == "patient":
+        return db.query(models.Patient).filter(models.Patient.id == user_id).first()
+    return None
+
+
+def _issue_2fa_challenge(db: Session, user_role: str, user_obj) -> schemas.AuthResponse:
+    use_totp = bool(user_obj.totp_enabled and user_obj.totp_secret)
+    if not use_totp and not user_obj.email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"No email address is registered for this {user_role} account. Contact admin."
+            detail=f"No Authenticator App or email is configured for this {user_role} account. Contact admin."
         )
 
     # Clear stale challenges for this user
     db.query(models.LoginChallenge).filter(
         models.LoginChallenge.user_role == user_role,
-        models.LoginChallenge.user_id == user_id,
+        models.LoginChallenge.user_id == user_obj.id,
     ).delete()
 
-    otp_code = generate_otp_code()
     challenge_id = secrets.token_urlsafe(24)
+    masked = mask_email(user_obj.email) if user_obj.email else None
+
+    if use_totp:
+        challenge = models.LoginChallenge(
+            challenge_id=challenge_id,
+            user_role=user_role,
+            user_id=user_obj.id,
+            auth_method="authenticator",
+            otp_code=None,
+            otp_verified=False,
+            expires_at=datetime.utcnow() + timedelta(minutes=5),
+        )
+        db.add(challenge)
+        db.commit()
+
+        return schemas.AuthResponse(
+            status="2fa_required",
+            message="Enter the 6-digit code from your Authenticator App.",
+            role=user_role,
+            challenge_id=challenge_id,
+            auth_method="authenticator",
+            totp_enabled=True,
+            masked_email=masked,
+        )
+
+    otp_code = generate_otp_code()
     challenge = models.LoginChallenge(
         challenge_id=challenge_id,
         user_role=user_role,
-        user_id=user_id,
+        user_id=user_obj.id,
+        auth_method="email",
         otp_code=otp_code,
         otp_verified=False,
         expires_at=datetime.utcnow() + timedelta(minutes=5),
@@ -100,8 +146,7 @@ def _issue_2fa_challenge(db: Session, user_role: str, user_id: int, name: str, e
     db.add(challenge)
     db.commit()
 
-    email_delivered, dev_otp = send_otp_email(email, name, otp_code)
-    masked = mask_email(email)
+    email_delivered, dev_otp = send_otp_email(user_obj.email, user_obj.name, otp_code)
     msg = (
         f"A 6-digit verification code has been sent to {masked}."
         if email_delivered
@@ -113,18 +158,12 @@ def _issue_2fa_challenge(db: Session, user_role: str, user_id: int, name: str, e
         message=msg,
         role=user_role,
         challenge_id=challenge_id,
+        auth_method="email",
+        totp_enabled=False,
         masked_email=masked,
         email_delivered=email_delivered,
         dev_otp=dev_otp,
     )
-
-
-def _resolve_challenge_user(db: Session, challenge: models.LoginChallenge):
-    if challenge.user_role == "doctor":
-        return db.query(models.Doctor).filter(models.Doctor.id == challenge.user_id).first()
-    if challenge.user_role == "patient":
-        return db.query(models.Patient).filter(models.Patient.id == challenge.user_id).first()
-    return None
 
 
 # ================= UNIFIED AUTHENTICATION (ARGON2ID + 2FA + CAPTCHA) =================
@@ -137,10 +176,10 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
     - Doctors & Patients receive a 6-digit Email 2FA code followed by a CAPTCHA challenge.
     - Lab Technicians log in directly.
     """
-    # 1. Check Doctors table -> Initiate Email 2FA
+    # 1. Check Doctors table -> Initiate 2FA (Authenticator or Email)
     doctor = db.query(models.Doctor).filter(models.Doctor.username == creds.username).first()
     if doctor and verify_password(doctor.password, creds.password):
-        return _issue_2fa_challenge(db, "doctor", doctor.id, doctor.name, doctor.email)
+        return _issue_2fa_challenge(db, "doctor", doctor)
 
     # 2. Check Lab Technicians table -> Direct login
     technician = db.query(models.Technician).filter(models.Technician.username == creds.username).first()
@@ -157,10 +196,10 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
             }
         )
 
-    # 3. Check Patients table -> Initiate Email 2FA
+    # 3. Check Patients table -> Initiate 2FA (Authenticator or Email)
     patient = db.query(models.Patient).filter(models.Patient.username == creds.username).first()
     if patient and verify_password(patient.password, creds.password):
-        return _issue_2fa_challenge(db, "patient", patient.id, patient.name, patient.email)
+        return _issue_2fa_challenge(db, "patient", patient)
 
     # 4. None matched
     raise HTTPException(
@@ -171,7 +210,7 @@ def unified_login(creds: schemas.LoginRequest, db: Session = Depends(get_db)):
 
 @app.post("/api/auth/verify-2fa", response_model=schemas.AuthResponse)
 def verify_2fa(payload: schemas.Verify2FARequest, db: Session = Depends(get_db)):
-    """Step 2 of Doctor/Patient Login: Verify 6-digit Email OTP and issue CAPTCHA challenge."""
+    """Step 2 of Doctor/Patient Login: Verify 6-digit Authenticator TOTP or Email OTP, then issue CAPTCHA."""
     challenge = db.query(models.LoginChallenge).filter(
         models.LoginChallenge.challenge_id == payload.challenge_id
     ).first()
@@ -187,15 +226,28 @@ def verify_2fa(payload: schemas.Verify2FARequest, db: Session = Depends(get_db))
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Verification code has expired. Please sign in again."
+            detail="Verification session has expired. Please sign in again."
         )
 
-    submitted_otp = payload.otp_code.strip()
-    if len(submitted_otp) != 6 or not hmac.compare_digest(submitted_otp, challenge.otp_code):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid 6-digit verification code. Please check your email and try again."
-        )
+    submitted_otp = payload.otp_code.strip().replace(" ", "")
+    if challenge.auth_method == "authenticator":
+        user = _resolve_challenge_user(db, challenge)
+        if not user or not user.totp_enabled or not user.totp_secret:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Authenticator App is not configured for this account."
+            )
+        if not verify_totp_code(user.totp_secret, submitted_otp):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid 6-digit Authenticator code. Please check your app and try again."
+            )
+    else:
+        if len(submitted_otp) != 6 or not challenge.otp_code or not hmac.compare_digest(submitted_otp, challenge.otp_code):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid 6-digit email verification code. Please check your email and try again."
+            )
 
     captcha_text, captcha_image = generate_captcha_challenge()
     challenge.otp_verified = True
@@ -204,11 +256,85 @@ def verify_2fa(payload: schemas.Verify2FARequest, db: Session = Depends(get_db))
 
     return schemas.AuthResponse(
         status="captcha_required",
-        message="Email 2FA verified! Please complete the CAPTCHA below to access your portal.",
+        message="2FA verified! Please complete the CAPTCHA below to access your portal.",
         role=challenge.user_role,
         challenge_id=challenge.challenge_id,
+        auth_method=challenge.auth_method,
         captcha_image=captcha_image,
     )
+
+
+@app.post("/api/auth/switch-2fa-method", response_model=schemas.AuthResponse)
+def switch_2fa_method(payload: schemas.Switch2FARequest, db: Session = Depends(get_db)):
+    """Switches an active login challenge between Authenticator App and Email OTP."""
+    challenge = db.query(models.LoginChallenge).filter(
+        models.LoginChallenge.challenge_id == payload.challenge_id
+    ).first()
+
+    if not challenge:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Login session expired. Please sign in again."
+        )
+
+    user = _resolve_challenge_user(db, challenge)
+    if not user:
+        raise HTTPException(status_code=404, detail="User account not found.")
+
+    method = payload.method.strip().lower()
+    masked = mask_email(user.email) if user.email else None
+
+    if method == "authenticator":
+        if not user.totp_enabled or not user.totp_secret:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Authenticator App is not enabled on this account yet. Enable it inside your dashboard."
+            )
+        challenge.auth_method = "authenticator"
+        challenge.otp_code = None
+        challenge.otp_verified = False
+        challenge.captcha_text = None
+        challenge.expires_at = datetime.utcnow() + timedelta(minutes=5)
+        db.commit()
+
+        return schemas.AuthResponse(
+            status="2fa_required",
+            message="Switched to Authenticator App. Enter the 6-digit code from your app.",
+            role=challenge.user_role,
+            challenge_id=challenge.challenge_id,
+            auth_method="authenticator",
+            totp_enabled=True,
+            masked_email=masked,
+        )
+
+    if method == "email":
+        if not user.email:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No email address is registered for this account."
+            )
+        new_otp = generate_otp_code()
+        challenge.auth_method = "email"
+        challenge.otp_code = new_otp
+        challenge.otp_verified = False
+        challenge.captcha_text = None
+        challenge.expires_at = datetime.utcnow() + timedelta(minutes=5)
+        db.commit()
+
+        email_delivered, dev_otp = send_otp_email(user.email, user.name, new_otp)
+        return schemas.AuthResponse(
+            status="2fa_required",
+            message=f"A 6-digit verification code has been sent to {masked}.",
+            role=challenge.user_role,
+            challenge_id=challenge.challenge_id,
+            auth_method="email",
+            totp_enabled=bool(user.totp_enabled),
+            masked_email=masked,
+            email_delivered=email_delivered,
+            dev_otp=dev_otp,
+        )
+
+    raise HTTPException(status_code=400, detail="Unsupported 2FA method. Choose 'authenticator' or 'email'.")
 
 
 @app.post("/api/auth/resend-2fa", response_model=schemas.AuthResponse)
@@ -232,6 +358,7 @@ def resend_2fa(payload: schemas.ChallengeIdRequest, db: Session = Depends(get_db
         )
 
     new_otp = generate_otp_code()
+    challenge.auth_method = "email"
     challenge.otp_code = new_otp
     challenge.otp_verified = False
     challenge.captcha_text = None
@@ -246,6 +373,8 @@ def resend_2fa(payload: schemas.ChallengeIdRequest, db: Session = Depends(get_db
         message=f"A new 6-digit verification code has been sent to {masked}.",
         role=challenge.user_role,
         challenge_id=challenge.challenge_id,
+        auth_method="email",
+        totp_enabled=bool(user.totp_enabled),
         masked_email=masked,
         email_delivered=email_delivered,
         dev_otp=dev_otp,
@@ -397,6 +526,13 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
             detail="An account with this email address already exists."
         )
 
+    use_totp = (data.twofa_method or "authenticator").strip().lower() == "authenticator"
+    totp_secret = None
+    totp_qr = None
+    if use_totp:
+        totp_secret = generate_totp_secret()
+        _, totp_qr = generate_totp_qr(totp_secret, f"{clean_username} ({clean_email})")
+
     new_patient = models.Patient(
         name=data.name.strip(),
         cnic=data.cnic.strip(),
@@ -406,16 +542,27 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
         email_hash=clean_email_hash,
         medical_history=data.medical_history or "",
         username=clean_username,
-        password=hash_password(data.password)
+        password=hash_password(data.password),
+        totp_secret=totp_secret,
+        totp_enabled=use_totp,
     )
     db.add(new_patient)
     db.commit()
     db.refresh(new_patient)
 
+    msg = (
+        "Patient account created! Scan the QR code below in your Authenticator App, then sign in."
+        if use_totp
+        else "Patient account created successfully! Please sign in to verify your email (2FA) and CAPTCHA."
+    )
+
     return schemas.AuthResponse(
         status="created",
-        message="Patient account created successfully! Please sign in to verify your email (2FA) and CAPTCHA.",
+        message=msg,
         role="patient",
+        totp_enabled=use_totp,
+        totp_secret=totp_secret,
+        totp_qr=totp_qr,
         user={
             "id": new_patient.id,
             "username": new_patient.username,
@@ -424,6 +571,84 @@ def signup_patient(data: schemas.PatientRegisterRequest, db: Session = Depends(g
             "email": new_patient.email,
         }
     )
+
+
+# ================= 2FA AUTHENTICATOR SETUP ROUTES (DOCTOR & PATIENT) =================
+
+@app.get("/api/2fa/status")
+def get_2fa_status(role: str = Query(...), user_id: int = Query(...), db: Session = Depends(get_db)):
+    user = _resolve_user_by_role_id(db, role.strip().lower(), user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    return {
+        "role": role,
+        "user_id": user_id,
+        "totp_enabled": bool(user.totp_enabled),
+        "email": mask_email(user.email) if user.email else None,
+    }
+
+
+@app.post("/api/2fa/totp/setup")
+def setup_totp(payload: schemas.TOTPSetupRequest, db: Session = Depends(get_db)):
+    role = payload.role.strip().lower()
+    user = _resolve_user_by_role_id(db, role, payload.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    secret = generate_totp_secret()
+    account_label = f"{role}:{user.username}"
+    uri, qr_image = generate_totp_qr(secret, account_label)
+
+    # Save secret; keep totp_enabled False until user confirms with a live 6-digit code
+    user.totp_secret = secret
+    user.totp_enabled = False
+    db.commit()
+
+    return {
+        "message": "Scan this QR code with Google Authenticator, Microsoft Authenticator, or Authy, then enter the 6-digit code to activate.",
+        "secret": secret,
+        "qr_image": qr_image,
+        "otpauth_uri": uri,
+    }
+
+
+@app.post("/api/2fa/totp/confirm")
+def confirm_totp(payload: schemas.TOTPConfirmRequest, db: Session = Depends(get_db)):
+    role = payload.role.strip().lower()
+    user = _resolve_user_by_role_id(db, role, payload.user_id)
+    if not user or not user.totp_secret:
+        raise HTTPException(status_code=400, detail="No pending Authenticator setup found. Click Setup first.")
+
+    if not verify_totp_code(user.totp_secret, payload.totp_code):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid 6-digit Authenticator code. Please check your app and try again."
+        )
+
+    user.totp_enabled = True
+    db.commit()
+    return {
+        "message": "Authenticator App (TOTP) 2FA is now active on your account!",
+        "totp_enabled": True,
+    }
+
+
+@app.post("/api/2fa/totp/disable")
+def disable_totp(payload: schemas.TOTPSetupRequest, db: Session = Depends(get_db)):
+    role = payload.role.strip().lower()
+    user = _resolve_user_by_role_id(db, role, payload.user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if not user.email:
+        raise HTTPException(status_code=400, detail="Cannot disable Authenticator App without a fallback email address.")
+
+    user.totp_enabled = False
+    user.totp_secret = None
+    db.commit()
+    return {
+        "message": "Authenticator App disabled. Your account will use Email 2FA on next login.",
+        "totp_enabled": False,
+    }
 
 
 # ================= ADMIN PORTAL ROUTES (/admin) =================
@@ -477,17 +702,36 @@ def admin_create_doctor(doctor_data: schemas.DoctorCreate, db: Session = Depends
             detail=f"A doctor with email '{clean_email}' already exists."
         )
 
+    use_totp = (doctor_data.twofa_method or "authenticator").strip().lower() == "authenticator"
+    totp_secret = None
+    totp_qr = None
+    if use_totp:
+        totp_secret = generate_totp_secret()
+        _, totp_qr = generate_totp_qr(totp_secret, f"doctor:{clean_username}")
+
     new_doctor = models.Doctor(
         username=clean_username,
         password=hash_password(doctor_data.password),
         email=clean_email,
         name=doctor_data.name.strip(),
-        specialization=doctor_data.specialization or "General Pathology"
+        specialization=doctor_data.specialization or "General Pathology",
+        totp_secret=totp_secret,
+        totp_enabled=use_totp,
     )
     db.add(new_doctor)
     db.commit()
     db.refresh(new_doctor)
-    return new_doctor
+
+    return schemas.DoctorResponse(
+        id=new_doctor.id,
+        username=new_doctor.username,
+        email=new_doctor.email,
+        name=new_doctor.name,
+        specialization=new_doctor.specialization,
+        totp_enabled=bool(new_doctor.totp_enabled),
+        totp_secret=totp_secret,
+        totp_qr=totp_qr,
+    )
 
 
 @app.post("/api/admin/technicians", response_model=schemas.TechnicianResponse, status_code=status.HTTP_201_CREATED)
