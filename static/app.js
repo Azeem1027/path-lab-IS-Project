@@ -85,7 +85,7 @@ async function handleUnifiedLogin(e) {
     btn.textContent = 'Verifying Credentials...';
 
     try {
-        const res = await fetch('/api/auth/login', {
+        const res = await signedFetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -156,7 +156,7 @@ async function handleVerify2FA(e) {
     btn.textContent = 'Verifying Code...';
 
     try {
-        const res = await fetch('/api/auth/verify-2fa', {
+        const res = await signedFetch('/api/auth/verify-2fa', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -194,7 +194,7 @@ async function handleResend2FA() {
     btn.textContent = 'Sending...';
 
     try {
-        const res = await fetch('/api/auth/resend-2fa', {
+        const res = await signedFetch('/api/auth/resend-2fa', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ challenge_id: activeChallengeId })
@@ -224,7 +224,7 @@ async function handleRefreshCaptcha() {
     btn.disabled = true;
 
     try {
-        const res = await fetch('/api/auth/refresh-captcha', {
+        const res = await signedFetch('/api/auth/refresh-captcha', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ challenge_id: activeChallengeId })
@@ -264,7 +264,7 @@ async function handleVerifyCaptcha(e) {
     btn.textContent = 'Verifying CAPTCHA...';
 
     try {
-        const res = await fetch('/api/auth/verify-captcha', {
+        const res = await signedFetch('/api/auth/verify-captcha', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -350,7 +350,7 @@ async function handlePatientSignUp(e) {
     btn.textContent = 'Creating Account...';
 
     try {
-        const res = await fetch('/api/auth/signup', {
+        const res = await signedFetch('/api/auth/signup', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

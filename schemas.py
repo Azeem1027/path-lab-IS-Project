@@ -43,12 +43,14 @@ class PatientRegisterRequest(BaseModel):
 class DoctorCreate(BaseModel):
     username: str
     password: str
+    email: str
     name: str
     specialization: Optional[str] = "General Pathology"
 
 class DoctorResponse(BaseModel):
     id: int
     username: str
+    email: Optional[str] = None
     name: str
     specialization: Optional[str] = "General Pathology"
 

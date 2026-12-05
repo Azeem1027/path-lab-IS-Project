@@ -1,76 +1,49 @@
-# Pathology Laboratory Management System (Foundational Baseline)
+# Pathology Laboratory Management System
 
-Foundational, unencrypted, and unhashed baseline web application for the Pathology Laboratory Management System.
-
----
-
-## 1. System Architecture Overview
-
-### 🌐 1. Public Portal (`/`)
-- **Unified Login:** A single sign-in interface for **Doctors**, **Lab Technicians**, and **Patients**.
-  - Checks credentials across:
-    1. `doctors` table → Redirects to `/doctor-dashboard`
-    2. `technicians` table → Redirects to `/technician-dashboard`
-    3. `patients` table → Triggers **2-Step Patient Verification**:
-       - **Step 1 (Email 2FA):** Sends a 6-digit OTP verification code to the patient's registered email (`POST /api/auth/login` → `POST /api/auth/verify-2fa`).
-       - **Step 2 (CAPTCHA):** After 2FA verification succeeds, displays a distorted SVG CAPTCHA challenge (`POST /api/auth/verify-captcha`). Once solved, redirects to `/patient-dashboard`.
-- **Patient Sign-Up:** Only patients can register new accounts online (Name, Email, CNIC, Contact, Medical History, Username, Password).
-  - Enforces password complexity: **at least 8 characters and at least 1 special character**.
-- **Admin Link:** Separate link in footer pointing to `/admin`.
-
-### 🛡️ 2. Administrator Portal (`/admin`)
-- Accessible via a dedicated separate URL: [http://localhost:8000/admin](http://localhost:8000/admin).
-- **Staff Provisioning:** Admin assigns usernames and passwords to:
-  - **Doctors:** (Name, Specialization, Username, Password).
-  - **Lab Technicians:** (Name, Department, Username, Password).
-- **Directory Monitoring:** View all Doctors, Lab Technicians, and Patients in the database.
-
-### 🔬 3. Lab Technician Portal (`/technician-dashboard`)
-- Specimen tracking worklist with status updates (`Scheduled` → `Sample Collected` → `In Testing` → `Completed`).
-- Uploads test findings (Value, Unit, Reference Range, Remarks) which publish directly to the patient's portal.
-
-### 🩺 4. Doctor Portal (`/doctor-dashboard`)
-- **Existing Patient Lookup:** Search patients by Name and CNIC (`GET /api/patients/search?name=x&cnic=y`).
-- **Add New Patient:** Register walk-in patients with clinical Medical History notes.
-- **Patient Directory:** Live table of all registered patients.
-
-### 👤 5. Patient Portal (`/patient-dashboard`)
-- **Test Booking:** Schedule appointments for laboratory investigations.
-- **Results & Reports:** View live sample tracking status and diagnostic reports.
+Full-stack Pathology Laboratory Management System built with **FastAPI**, **PostgreSQL**, and **Vanilla HTML/CSS/JS**, hardened with multi-layer Information Security controls.
 
 ---
 
-## 2. Seeded Baseline Credentials (Plain Text)
+## 1. Security Controls Implemented
 
-| Role | Username | Password | Default Portal Access |
+1. **Argon2id Password Hashing (`security.py`):**
+   - All passwords (`Admin`, `Doctor`, `Technician`, `Patient`) are hashed with **Argon2id** (`time_cost=3`, `memory_cost=65536`, `parallelism=4`, `salt_len=16`).
+2. **AES-256-GCM Field-Level Envelope Encryption (`encryption.py`):**
+   - Sensitive clinical and PII columns (`Patient.email`, `Patient.cnic`, `Patient.contact`, `Patient.medical_history`, `TestResult.result_value`, `unit`, `reference_range`, `remarks`) are transparently encrypted with per-record 256-bit DEKs wrapped by `MASTER_KEK`.
+   - Deterministic SHA-256 blind indexes (`cnic_hash`, `email_hash`) support exact-match database lookups on encrypted columns.
+3. **HMAC-SHA256 Request Signing & Anti-Replay Middleware (`hmac_middleware.py`, `static/hmac_client.js`):**
+   - All `/api/*` requests require `X-Timestamp` (60-second anti-replay window) and `X-Signature` (`HMAC-SHA256(HMAC_SECRET, "{timestamp}.{body}")`).
+4. **Password Complexity Enforcement (`auth_service.py`):**
+   - Enforced on both **Patient Sign-Up** and **Doctor Provisioning** (minimum 8 characters + at least 1 special character).
+5. **Email 2FA (6-Digit OTP) & Distorted SVG CAPTCHA (`auth_service.py`):**
+   - Both **Doctors** and **Patients** undergo a 3-step login flow:
+     1. Username & Argon2id password verification
+     2. 6-digit Email 2FA code verification (SMTP or local dev fallback)
+     3. Server-generated distorted SVG CAPTCHA challenge
+6. **SPKI Public Key Pinning (`extract_spki.py`, `spki_client.py`):**
+   - Utilities for extracting and verifying server certificate SPKI SHA-256 pins against MitM/rogue CAs.
+
+---
+
+## 2. Seeded Credentials
+
+| Role | Username | Password | Auth Flow |
 |---|---|---|---|
 | **Admin** | `admin` | `admin123` | [http://localhost:8000/admin](http://localhost:8000/admin) |
-| **Doctor** | `dr_smith` | `doctor123` | [http://localhost:8000](http://localhost:8000) (routes to Doctor Dashboard) |
-| **Lab Technician** | `tech_alex` | `tech123` | [http://localhost:8000](http://localhost:8000) (routes to Technician Dashboard) |
+| **Doctor** | `dr_smith` | `Doctor@123` | [http://localhost:8000](http://localhost:8000) (Email 2FA + CAPTCHA → Doctor Dashboard) |
+| **Lab Technician** | `tech_alex` | `tech123` | [http://localhost:8000](http://localhost:8000) (Technician Dashboard) |
 | **Patient** | `john_doe` | `Patient@123` | [http://localhost:8000](http://localhost:8000) (Email 2FA + CAPTCHA → Patient Dashboard) |
 
 ---
 
-## 3. Database Management
+## 3. Database Management & Running
 
-To reset all tables and seed fresh plain text data:
+Reset and seed database with Argon2id + AES-256-GCM encrypted records:
 ```bash
 python reset_db.py
 ```
 
-To run standard seed data:
-```bash
-python seed.py
-```
-
----
-
-## 4. Running the Application
-
+Start the FastAPI server:
 ```bash
 uvicorn main:app --reload
 ```
-
-- **Main Login & Sign Up:** [http://localhost:8000](http://localhost:8000)
-- **Admin Console:** [http://localhost:8000/admin](http://localhost:8000/admin)
-- **Swagger Documentation:** [http://localhost:8000/docs](http://localhost:8000/docs)

@@ -2,14 +2,14 @@ from datetime import datetime
 from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Boolean
 from sqlalchemy.orm import relationship
 from database import Base
+from encryption import EncryptedString
 
 class Admin(Base):
     __tablename__ = "admins"
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
-    # Stored as plain text per baseline requirements
-    password = Column(String, nullable=False)
+    password = Column(String(255), nullable=False)
 
 
 class Doctor(Base):
@@ -17,8 +17,8 @@ class Doctor(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
-    # Stored as plain text per baseline requirements
-    password = Column(String, nullable=False)
+    password = Column(String(255), nullable=False)
+    email = Column(String, unique=True, index=True, nullable=True)
     name = Column(String, nullable=False)
     specialization = Column(String, nullable=True, default="General Pathology")
 
@@ -28,8 +28,7 @@ class Technician(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True, nullable=False)
-    # Stored as plain text per baseline requirements
-    password = Column(String, nullable=False)
+    password = Column(String(255), nullable=False)
     name = Column(String, nullable=False)
     department = Column(String, nullable=True, default="Clinical Diagnostics & Testing")
 
@@ -38,21 +37,22 @@ class Patient(Base):
     __tablename__ = "patients"
 
     id = Column(Integer, primary_key=True, index=True)
-    # Credentials for patient online portal (plain text baseline)
+    # Credentials for patient online portal (Argon2id hashed password)
     username = Column(String, unique=True, index=True, nullable=True)
-    password = Column(String, nullable=True)
-    email = Column(String, unique=True, index=True, nullable=True)
+    password = Column(String(255), nullable=True)
 
-    # Demographic & Clinical Information (stored as plain text)
+    # Demographic & Clinical Information (AES-256-GCM envelope encrypted)
     name = Column(String, nullable=False)
-    cnic = Column(String, index=True, nullable=False)
-    contact = Column(String, nullable=False)
-    medical_history = Column(Text, nullable=True, default="")
+    email = Column(EncryptedString, nullable=True)
+    email_hash = Column(String(64), index=True, nullable=True)
+    cnic = Column(EncryptedString, nullable=False)
+    cnic_hash = Column(String(64), index=True, nullable=True)
+    contact = Column(EncryptedString, nullable=False)
+    medical_history = Column(EncryptedString, nullable=True, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships
     appointments = relationship("Appointment", back_populates="patient", cascade="all, delete-orphan")
-    login_challenges = relationship("LoginChallenge", back_populates="patient", cascade="all, delete-orphan")
 
 
 class LoginChallenge(Base):
@@ -60,14 +60,13 @@ class LoginChallenge(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     challenge_id = Column(String, unique=True, index=True, nullable=False)
-    patient_id = Column(Integer, ForeignKey("patients.id", ondelete="CASCADE"), nullable=False)
+    user_role = Column(String(20), nullable=False)  # 'doctor' or 'patient'
+    user_id = Column(Integer, nullable=False)
     otp_code = Column(String(6), nullable=False)
     otp_verified = Column(Boolean, default=False, nullable=False)
     captcha_text = Column(String(16), nullable=True)
     expires_at = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-
-    patient = relationship("Patient", back_populates="login_challenges")
 
 
 class Appointment(Base):
@@ -92,10 +91,10 @@ class TestResult(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     appointment_id = Column(Integer, ForeignKey("appointments.id"), nullable=False)
-    result_value = Column(String, nullable=False)
-    unit = Column(String, nullable=True, default="")
-    reference_range = Column(String, nullable=True, default="")
-    remarks = Column(Text, nullable=True, default="")
+    result_value = Column(EncryptedString, nullable=False)
+    unit = Column(EncryptedString, nullable=True, default="")
+    reference_range = Column(EncryptedString, nullable=True, default="")
+    remarks = Column(EncryptedString, nullable=True, default="")
     recorded_at = Column(DateTime, default=datetime.utcnow)
 
     # Relationships

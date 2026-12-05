@@ -136,6 +136,7 @@
     </main>
 
     <!-- Doctor Dashboard JavaScript -->
+    <script src="/static/hmac_client.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
@@ -171,7 +172,7 @@
                 if (nameInput) params.append('name', nameInput);
                 if (cnicInput) params.append('cnic', cnicInput);
 
-                const res = await fetch(`/api/patients/search?${params.toString()}`);
+                const res = await signedFetch(`/api/patients/search?${params.toString()}`);
                 const data = await res.json();
 
                 if (!res.ok) {
@@ -212,7 +213,7 @@
             btn.textContent = 'Saving Patient...';
 
             try {
-                const res = await fetch('/api/patients', {
+                const res = await signedFetch('/api/patients', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -256,7 +257,7 @@
         async function loadPatients() {
             const tbody = document.getElementById('patients-table-body');
             try {
-                const res = await fetch('/api/patients');
+                const res = await signedFetch('/api/patients');
                 if (!res.ok) throw new Error();
                 const patients = await res.json();
 

@@ -44,7 +44,7 @@
 
                 <div class="demo-hint" style="margin-top: 12px;">
                     <div>💡 <strong>Automatic Role Detection:</strong></div>
-                    <div>Doctor: <code>dr_smith</code> / <code>doctor123</code></div>
+                    <div>Doctor (2FA + CAPTCHA): <code>dr_smith</code> / <code>Doctor@123</code></div>
                     <div>Lab Technician: <code>tech_alex</code> / <code>tech123</code></div>
                     <div>Patient (2FA + CAPTCHA): <code>john_doe</code> / <code>Patient@123</code></div>
                 </div>
@@ -170,13 +170,14 @@
             </div>
 
             <div class="footer-note">
-                <span class="badge warning">Patient Login Security Enabled</span>
-                <p>Patient accounts use password complexity rules, Email 2FA (6-digit OTP), and CAPTCHA verification.</p>
+                <span class="badge warning">Security Hardened Portal</span>
+                <p>Protected with Argon2id hashing, AES-256-GCM envelope encryption, HMAC-SHA256 signing, Email 2FA & CAPTCHA.</p>
             </div>
         </div>
     </div>
 
     <!-- Client Script -->
+    <script src="/static/hmac_client.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

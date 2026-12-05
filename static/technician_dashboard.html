@@ -112,6 +112,7 @@
     </main>
 
     <!-- Lab Technician JavaScript Controller -->
+    <script src="/static/hmac_client.js"></script>
     <script>
         let allAppointments = [];
 
@@ -132,7 +133,7 @@
             const selectDropdown = document.getElementById('upload-appt-id');
 
             try {
-                const res = await fetch('/api/technician/appointments');
+                const res = await signedFetch('/api/technician/appointments');
                 if (!res.ok) throw new Error();
                 allAppointments = await res.json();
 
@@ -209,7 +210,7 @@
         // Handle inline status change
         async function handleStatusChange(apptId, newStatus) {
             try {
-                const res = await fetch(`/api/technician/appointments/${apptId}/status`, {
+                const res = await signedFetch(`/api/technician/appointments/${apptId}/status`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ sample_status: newStatus })
@@ -251,7 +252,7 @@
             btn.textContent = 'Uploading to Patient Portal...';
 
             try {
-                const res = await fetch('/api/technician/results', {
+                const res = await signedFetch('/api/technician/results', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({

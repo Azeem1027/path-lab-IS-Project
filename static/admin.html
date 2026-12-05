@@ -103,6 +103,10 @@
                                 <input type="text" id="doc-fullname" placeholder="e.g. Dr. Robert Vance" required>
                             </div>
                             <div class="form-group">
+                                <label for="doc-email">Doctor Email Address (for 2FA) *</label>
+                                <input type="email" id="doc-email" placeholder="e.g. dr.vance@pathocare.local" required>
+                            </div>
+                            <div class="form-group">
                                 <label for="doc-specialization">Specialization / Department</label>
                                 <input type="text" id="doc-specialization" placeholder="e.g. Histopathology, Hematology" value="General Pathology">
                             </div>
@@ -112,7 +116,8 @@
                             </div>
                             <div class="form-group">
                                 <label for="doc-assign-pass">Assigned Password *</label>
-                                <input type="text" id="doc-assign-pass" placeholder="e.g. vancePass123" required autocomplete="off">
+                                <input type="text" id="doc-assign-pass" placeholder="Min 8 chars & 1 special char (e.g. Vance@123)" required autocomplete="off">
+                                <small class="input-hint">Must be at least 8 characters long and contain a special character (!@#$%^&*).</small>
                             </div>
                         </div>
                         <div class="form-actions" style="margin-top: 16px;">
@@ -134,12 +139,13 @@
                                     <th>Doctor ID</th>
                                     <th>Full Name</th>
                                     <th>Assigned Username</th>
+                                    <th>Email (2FA)</th>
                                     <th>Specialization</th>
                                     <th>Account Status</th>
                                 </tr>
                             </thead>
                             <tbody id="admin-doctors-table-body">
-                                <tr><td colspan="5" class="text-center text-muted">Loading doctors...</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted">Loading doctors...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -248,6 +254,7 @@
     </div>
 
     <!-- Admin Controller Script -->
+    <script src="/static/hmac_client.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const isAdmin = sessionStorage.getItem('admin_authenticated');
@@ -300,7 +307,7 @@
             btn.textContent = 'Verifying Admin...';
 
             try {
-                const res = await fetch('/api/admin/login', {
+                const res = await signedFetch('/api/admin/login', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username, password })
@@ -331,24 +338,42 @@
             showLogin();
         }
 
+        // Validate doctor password strength
+        function validateStrongPassword(password) {
+            const specialCharRegex = /[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;`~']/;
+            if (!password || password.length < 8 || !specialCharRegex.test(password)) {
+                return 'Password must be at least 8 characters long and contain at least one special character (e.g. !@#$%^&*).';
+            }
+            return null;
+        }
+
         // Handle Doctor Provisioning
         async function handleProvisionDoctor(e) {
             e.preventDefault();
             const name = document.getElementById('doc-fullname').value.trim();
+            const email = document.getElementById('doc-email').value.trim();
             const specialization = document.getElementById('doc-specialization').value.trim();
             const username = document.getElementById('doc-assign-user').value.trim();
             const password = document.getElementById('doc-assign-pass').value.trim();
             const alertBox = document.getElementById('doctor-provision-alert');
             const btn = document.getElementById('btn-provision-doc');
 
+            const pwdErr = validateStrongPassword(password);
+            if (pwdErr) {
+                alertBox.className = 'alert alert-danger';
+                alertBox.textContent = pwdErr;
+                alertBox.classList.remove('hidden');
+                return;
+            }
+
             btn.disabled = true;
             btn.textContent = 'Provisioning...';
 
             try {
-                const res = await fetch('/api/admin/doctors', {
+                const res = await signedFetch('/api/admin/doctors', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, specialization, username, password })
+                    body: JSON.stringify({ name, email, specialization, username, password })
                 });
 
                 const data = await res.json();
@@ -359,10 +384,11 @@
                     alertBox.classList.remove('hidden');
                 } else {
                     alertBox.className = 'alert alert-success';
-                    alertBox.textContent = `Doctor account for "${data.name}" created! Username: "${data.username}". They can now log in from the main portal.`;
+                    alertBox.textContent = `Doctor account for "${data.name}" created! Username: "${data.username}". They can now log in with Email 2FA from the main portal.`;
                     alertBox.classList.remove('hidden');
 
                     document.getElementById('doc-fullname').value = '';
+                    document.getElementById('doc-email').value = '';
                     document.getElementById('doc-assign-user').value = '';
                     document.getElementById('doc-assign-pass').value = '';
 
@@ -392,7 +418,7 @@
             btn.textContent = 'Provisioning...';
 
             try {
-                const res = await fetch('/api/admin/technicians', {
+                const res = await signedFetch('/api/admin/technicians', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ name, department, username, password })
@@ -429,12 +455,12 @@
         async function loadAdminDoctors() {
             const tbody = document.getElementById('admin-doctors-table-body');
             try {
-                const res = await fetch('/api/admin/doctors');
+                const res = await signedFetch('/api/admin/doctors');
                 if (!res.ok) throw new Error();
                 const doctors = await res.json();
 
                 if (doctors.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">No doctors provisioned yet. Use the form above.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">No doctors provisioned yet. Use the form above.</td></tr>`;
                     return;
                 }
 
@@ -443,12 +469,13 @@
                         <td><strong>#DOC-${d.id}</strong></td>
                         <td>${escapeHtml(d.name)}</td>
                         <td><code>${escapeHtml(d.username)}</code></td>
+                        <td>${escapeHtml(d.email || 'N/A')}</td>
                         <td>${escapeHtml(d.specialization || 'General')}</td>
                         <td><span class="badge badge-completed">Active Doctor</span></td>
                     </tr>
                 `).join('');
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Error loading doctors.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Error loading doctors.</td></tr>`;
             }
         }
 
@@ -456,7 +483,7 @@
         async function loadAdminTechnicians() {
             const tbody = document.getElementById('admin-technicians-table-body');
             try {
-                const res = await fetch('/api/admin/technicians');
+                const res = await signedFetch('/api/admin/technicians');
                 if (!res.ok) throw new Error();
                 const techs = await res.json();
 
@@ -483,7 +510,7 @@
         async function loadAdminPatients() {
             const tbody = document.getElementById('admin-patients-table-body');
             try {
-                const res = await fetch('/api/admin/patients');
+                const res = await signedFetch('/api/admin/patients');
                 if (!res.ok) throw new Error();
                 const patients = await res.json();
 

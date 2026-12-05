@@ -1,12 +1,15 @@
 """
 Seed script to insert initial database records:
-- Hardcoded Admin credentials (plain text)
-- Hardcoded Doctor credentials (plain text)
-- Hardcoded Lab Technician credentials (plain text)
-- Sample Patient & Medical History record (plain text)
+- Hardcoded Admin credentials (Argon2id hashed)
+- Hardcoded Doctor credentials (Argon2id hashed + 2FA email)
+- Hardcoded Lab Technician credentials (Argon2id hashed)
+- Sample Patient & Medical History record (Argon2id hashed + AES-256-GCM encrypted)
 """
 from database import SessionLocal, init_db
 import models
+from encryption import hash_cnic, hash_email
+from security import hash_password
+
 
 def seed_database():
     print("Initializing database tables...")
@@ -19,57 +22,62 @@ def seed_database():
         if not admin:
             admin = models.Admin(
                 username="admin",
-                password="admin123"
+                password=hash_password("admin123")
             )
             db.add(admin)
-            print("✓ Admin seeded: username='admin', password='admin123'")
+            print("✓ Admin seeded: username='admin'")
         else:
-            admin.password = "admin123"
+            admin.password = hash_password("admin123")
 
-        # 2. Seed Doctor
+        # 2. Seed Doctor (with compliant password & 2FA email)
         doctor = db.query(models.Doctor).filter(models.Doctor.username == "dr_smith").first()
         if not doctor:
             doctor = models.Doctor(
                 username="dr_smith",
-                password="doctor123",
+                password=hash_password("Doctor@123"),
+                email="dr.smith@pathocare.local",
                 name="Dr. Sarah Smith",
                 specialization="Hematopathology & Clinical Diagnostics"
             )
             db.add(doctor)
-            print("✓ Doctor seeded: username='dr_smith', password='doctor123', name='Dr. Sarah Smith'")
+            print("✓ Doctor seeded: username='dr_smith', email='dr.smith@pathocare.local'")
         else:
-            doctor.password = "doctor123"
+            doctor.password = hash_password("Doctor@123")
+            if not doctor.email:
+                doctor.email = "dr.smith@pathocare.local"
 
         # 3. Seed Lab Technician
         technician = db.query(models.Technician).filter(models.Technician.username == "tech_alex").first()
         if not technician:
             technician = models.Technician(
                 username="tech_alex",
-                password="tech123",
+                password=hash_password("tech123"),
                 name="Alex Morgan",
                 department="Hematology & Diagnostic Testing"
             )
             db.add(technician)
-            print("✓ Technician seeded: username='tech_alex', password='tech123', name='Alex Morgan'")
+            print("✓ Technician seeded: username='tech_alex'")
         else:
-            technician.password = "tech123"
+            technician.password = hash_password("tech123")
 
-        # 4. Seed Sample Patient
+        # 4. Seed Sample Patient (with compliant password, 2FA email, and encrypted PII)
         patient = db.query(models.Patient).filter(models.Patient.username == "john_doe").first()
         if not patient:
             patient = models.Patient(
                 username="john_doe",
-                password="Patient@123",
+                password=hash_password("Patient@123"),
                 email="john.doe@example.com",
+                email_hash=hash_email("john.doe@example.com"),
                 name="John Doe",
                 cnic="42101-1234567-1",
+                cnic_hash=hash_cnic("42101-1234567-1"),
                 contact="+92 300 1234567",
                 medical_history="Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
             )
             db.add(patient)
             db.commit()
             db.refresh(patient)
-            print("✓ Sample Patient seeded: 'John Doe' (email: john.doe@example.com, CNIC: 42101-1234567-1)")
+            print("✓ Sample Patient seeded: 'John Doe' (email: john.doe@example.com)")
 
             # Seed a sample appointment & result for John Doe
             sample_appt = models.Appointment(
@@ -94,11 +102,11 @@ def seed_database():
             db.commit()
             print("✓ Sample Appointment and Completed Test Result attached to John Doe.")
         else:
-            if not patient.email:
-                patient.email = "john.doe@example.com"
-            if not patient.password or patient.password == "patient123":
-                patient.password = "Patient@123"
+            patient.password = hash_password("Patient@123")
+            patient.email = "john.doe@example.com"
+            patient.email_hash = hash_email("john.doe@example.com")
             patient.cnic = "42101-1234567-1"
+            patient.cnic_hash = hash_cnic("42101-1234567-1")
             patient.contact = "+92 300 1234567"
             patient.medical_history = "Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
 
@@ -109,6 +117,7 @@ def seed_database():
         print(f"Error seeding database: {e}")
     finally:
         db.close()
+
 
 if __name__ == "__main__":
     seed_database()

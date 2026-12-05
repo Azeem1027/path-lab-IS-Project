@@ -67,7 +67,7 @@ function updateStats() {
 // ==========================================
 async function loadPatients() {
     try {
-        const res = await fetch('/patients');
+        const res = await signedFetch('/patients');
         if (!res.ok) throw new Error('Failed to load patients');
         patientsList = await res.json();
         renderPatientsTable(patientsList);
@@ -138,7 +138,7 @@ async function handlePatientSubmit(e) {
     submitBtn.textContent = 'Registering...';
 
     try {
-        const res = await fetch('/patients', {
+        const res = await signedFetch('/patients', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -172,7 +172,7 @@ async function handlePatientSubmit(e) {
 // ==========================================
 async function loadBookings() {
     try {
-        const res = await fetch('/bookings');
+        const res = await signedFetch('/bookings');
         if (!res.ok) throw new Error('Failed to load bookings');
         bookingsList = await res.json();
         renderBookingsTable(bookingsList);
@@ -255,7 +255,7 @@ async function handleBookingSubmit(e) {
     submitBtn.textContent = 'Booking...';
 
     try {
-        const res = await fetch('/bookings', {
+        const res = await signedFetch('/bookings', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -280,7 +280,7 @@ async function handleBookingSubmit(e) {
 
 async function handleStatusChange(bookingId, newStatus) {
     try {
-        const res = await fetch(`/bookings/${bookingId}/status`, {
+        const res = await signedFetch(`/bookings/${bookingId}/status`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ sample_status: newStatus })
@@ -299,7 +299,7 @@ async function handleStatusChange(bookingId, newStatus) {
 // ==========================================
 async function loadResults() {
     try {
-        const res = await fetch('/results');
+        const res = await signedFetch('/results');
         if (!res.ok) throw new Error('Failed to load test results');
         resultsList = await res.json();
         renderResultsTable(resultsList);
@@ -367,7 +367,7 @@ async function handleResultSubmit(e) {
     submitBtn.textContent = 'Saving Result...';
 
     try {
-        const res = await fetch('/results', {
+        const res = await signedFetch('/results', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
