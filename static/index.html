@@ -3,21 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pathology Laboratory Management System</title>
+    <title>PathoCare — Pathology Laboratory Management System</title>
     <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-    <div class="auth-container">
-        <!-- Brand Header -->
-        <div class="brand-header">
-            <div class="logo-icon">🔬</div>
-            <h1>PathoCare Laboratory</h1>
-            <p class="subtitle">Pathology Information & Laboratory Management System</p>
-        </div>
+<body class="auth-body">
+    <main class="auth-shell">
+        <!-- Left Clinical Hero Overview -->
+        <section class="auth-hero">
+            <div class="hero-pill">
+                <span class="dot"></span>
+                <span>Clinical Pathology &amp; Diagnostics Portal</span>
+            </div>
 
-        <!-- Auth Card with Unified Login & Patient Sign Up -->
-        <div class="auth-card">
-            <!-- Navigation Tabs: Login & Sign Up -->
+            <h1>Precision Diagnostics.<br><span>Protected Records.</span></h1>
+            <p class="hero-desc">
+                Unified access for patients, clinicians, and laboratory technicians. Book specimen appointments, track testing status in real time, and review verified diagnostic reports.
+            </p>
+
+            <div class="hero-features">
+                <div class="hero-feature-item">
+                    <div class="feat-icon">📅</div>
+                    <h4>Patient Self-Service</h4>
+                    <p>Schedule lab tests online and access finalized reports as soon as results are published.</p>
+                </div>
+                <div class="hero-feature-item">
+                    <div class="feat-icon">🩺</div>
+                    <h4>Clinician Lookup</h4>
+                    <p>Retrieve patient demographics and documented medical history securely by Name and CNIC.</p>
+                </div>
+                <div class="hero-feature-item">
+                    <div class="feat-icon">🔬</div>
+                    <h4>Lab Workflow Queue</h4>
+                    <p>Track specimens from collection through testing and publish validated diagnostic findings.</p>
+                </div>
+                <div class="hero-feature-item">
+                    <div class="feat-icon">🔐</div>
+                    <h4>Zero-Trust Verification</h4>
+                    <p>Protected with Authenticator App / Email 2FA, CAPTCHA, encrypted records, and signed APIs.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Portal Authentication Card -->
+        <section class="auth-card">
+            <div class="auth-card-header">
+                <div class="auth-card-logo">🔬</div>
+                <div>
+                    <h2>PathoCare Portal</h2>
+                    <p>Sign in with your account or register as a new patient</p>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs: Sign In & Patient Sign Up -->
             <div class="tab-nav">
                 <button id="tab-btn-login" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
                 <button id="tab-btn-signup" class="tab-btn" onclick="switchAuthTab('signup')">Patient Sign Up</button>
@@ -37,17 +74,13 @@
 
                 <div class="form-group">
                     <label for="login-password">Password</label>
-                    <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                    <div class="password-wrapper">
+                        <input type="password" id="login-password" placeholder="Enter your password" required autocomplete="current-password">
+                        <button type="button" class="toggle-pwd-btn" onclick="togglePasswordVisibility('login-password', this)" aria-label="Show or hide password" title="Show/Hide Password">👁</button>
+                    </div>
                 </div>
 
-                <button type="submit" id="btn-login" class="btn btn-primary">Sign In</button>
-
-                <div class="demo-hint" style="margin-top: 12px;">
-                    <div>💡 <strong>Automatic Role Detection:</strong></div>
-                    <div>Doctor (2FA + CAPTCHA): <code>dr_smith</code> / <code>Doctor@123</code></div>
-                    <div>Lab Technician: <code>tech_alex</code> / <code>tech123</code></div>
-                    <div>Patient (2FA + CAPTCHA): <code>john_doe</code> / <code>Patient@123</code></div>
-                </div>
+                <button type="submit" id="btn-login" class="btn btn-primary" style="margin-top: 4px;">Sign In to Portal</button>
             </form>
 
             <!-- ============================================== -->
@@ -88,13 +121,13 @@
             </form>
 
             <!-- ============================================== -->
-            <!-- 1C. PATIENT CAPTCHA CHALLENGE (STEP 3)         -->
+            <!-- 1C. CAPTCHA CHALLENGE (STEP 3)                 -->
             <!-- ============================================== -->
             <form id="form-captcha" class="auth-form hidden" onsubmit="handleVerifyCaptcha(event)">
                 <div class="security-step-header">
                     <span class="step-badge step-badge-success">Step 2 of 2 • Human Verification</span>
                     <h3>Security CAPTCHA</h3>
-                    <p class="text-muted">2FA verified! Enter the characters shown in the image below to complete login.</p>
+                    <p class="text-muted">Enter the characters shown in the image below to complete sign-in.</p>
                 </div>
 
                 <div class="captcha-box">
@@ -115,10 +148,10 @@
                     >
                 </div>
 
-                <button type="submit" id="btn-verify-captcha" class="btn btn-secondary">Verify CAPTCHA & Complete Login</button>
+                <button type="submit" id="btn-verify-captcha" class="btn btn-secondary">Verify CAPTCHA &amp; Sign In</button>
 
                 <div class="inline-actions">
-                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Cancel & Start Over</button>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="resetLoginFlow()">← Cancel &amp; Start Over</button>
                 </div>
             </form>
 
@@ -126,41 +159,50 @@
             <!-- 2. PATIENT SIGN-UP FORM (PATIENTS ONLY)        -->
             <!-- ============================================== -->
             <form id="form-signup" class="auth-form hidden" onsubmit="handlePatientSignUp(event)">
-                <div class="form-group">
-                    <label for="signup-name">Full Name *</label>
-                    <input type="text" id="signup-name" placeholder="e.g. Jane Doe" required>
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="signup-name">Full Name *</label>
+                        <input type="text" id="signup-name" placeholder="Jane Doe" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="signup-cnic">CNIC / National ID *</label>
+                        <input type="text" id="signup-cnic" placeholder="42101-9876543-2" required>
+                    </div>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="form-group">
+                        <label for="signup-email">Email Address *</label>
+                        <input type="email" id="signup-email" placeholder="name@example.com" required autocomplete="email">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="signup-contact">Contact Phone *</label>
+                        <input type="text" id="signup-contact" placeholder="+92 300 9876543" required>
+                    </div>
                 </div>
 
                 <div class="form-group">
-                    <label for="signup-email">Email Address *</label>
-                    <input type="email" id="signup-email" placeholder="e.g. jane.doe@gmail.com" required autocomplete="email">
-                    <small class="input-hint">Used to send your 6-digit 2FA verification code on login.</small>
+                    <label for="signup-history">Medical History (Optional)</label>
+                    <input type="text" id="signup-history" placeholder="Previous conditions, allergies, or surgeries">
                 </div>
 
                 <div class="form-group">
-                    <label for="signup-cnic">CNIC / ID Number *</label>
-                    <input type="text" id="signup-cnic" placeholder="e.g. 42101-9876543-2" required>
+                    <label for="signup-username">Username *</label>
+                    <input type="text" id="signup-username" placeholder="Choose a unique username" required autocomplete="username">
                 </div>
 
                 <div class="form-group">
-                    <label for="signup-contact">Contact Phone *</label>
-                    <input type="text" id="signup-contact" placeholder="e.g. +92 300 9876543" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="signup-history">Medical History (Previous Diseases, Allergies)</label>
-                    <input type="text" id="signup-history" placeholder="e.g. Asthma, Penicillin allergy (optional)">
-                </div>
-
-                <div class="form-group">
-                    <label for="signup-username">Choose Username *</label>
-                    <input type="text" id="signup-username" placeholder="e.g. jane_doe" required autocomplete="username">
-                </div>
-
-                <div class="form-group">
-                    <label for="signup-password">Choose Password *</label>
-                    <input type="password" id="signup-password" placeholder="Min 8 chars & 1 special character (e.g. Pass@123)" required autocomplete="new-password">
-                    <small class="input-hint">Must be at least 8 characters long and contain a special character (!@#$%^&*).</small>
+                    <label for="signup-password">Password *</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="signup-password" placeholder="Create a strong password" required autocomplete="new-password" oninput="updatePasswordRulesUI(this.value)">
+                        <button type="button" class="toggle-pwd-btn" onclick="togglePasswordVisibility('signup-password', this)" aria-label="Show or hide password" title="Show/Hide Password">👁</button>
+                    </div>
+                    <div class="pwd-rules">
+                        <div id="pwd-rule-len" class="pwd-rule">○ At least 8 characters</div>
+                        <div id="pwd-rule-special" class="pwd-rule">○ Contains at least 1 special character (!@#$%^&amp;*)</div>
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -197,15 +239,15 @@
 
             <!-- Separate Admin Link in Footer -->
             <div class="admin-link-wrapper">
-                <a href="/admin" class="admin-link">⚙️ Administrator Portal (Separate Link)</a>
+                <a href="/admin" class="admin-link">🛡️ Administrator Console</a>
             </div>
 
             <div class="footer-note">
-                <span class="badge warning">Security Hardened Portal</span>
-                <p>Protected with Argon2id hashing, AES-256-GCM envelope encryption, HMAC-SHA256 signing, Email 2FA & CAPTCHA.</p>
+                <span class="badge badge-security">🔒 End-to-End Encrypted • 2FA Protected</span>
+                <span>Staff accounts are provisioned by the Laboratory Administrator.</span>
             </div>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <!-- Client Script -->
     <script src="/static/hmac_client.js"></script>

@@ -10,11 +10,11 @@
     <!-- Navbar -->
     <header class="navbar">
         <div class="nav-brand">
-            <span class="logo-icon-sm">🩺</span>
-            <span class="brand-title">PathoCare Doctor Portal</span>
+            <div class="nav-logo-badge">🩺</div>
+            <span class="brand-title">PathoCare Clinician Portal</span>
         </div>
         <div class="nav-user">
-            <span class="user-badge">Doctor: <strong id="doctor-display">Dr. Sarah Smith</strong></span>
+            <span class="user-pill">Doctor: <strong id="doctor-display">Clinician</strong></span>
             <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
         </div>
     </header>
@@ -22,8 +22,11 @@
     <!-- Main Container -->
     <main class="dashboard-container wide">
         <div class="welcome-banner">
-            <h2>Patient Management Dashboard</h2>
-            <p>Search existing medical records or register new patients with clinical medical history.</p>
+            <div>
+                <h2>Patient Management Dashboard</h2>
+                <p>Search existing medical records by Name &amp; CNIC or register new patients with clinical medical history.</p>
+            </div>
+            <span class="banner-pill">🔐 2FA Protected • Encrypted Records</span>
         </div>
 
         <!-- ============================================== -->
@@ -179,7 +182,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
             const doctorId = urlParams.get('id') || sessionStorage.getItem('doctor_id') || 1;
-            const doctorName = urlParams.get('name') || sessionStorage.getItem('doctor_name') || 'Dr. Sarah Smith';
+            const doctorName = urlParams.get('name') || sessionStorage.getItem('doctor_name') || 'Clinician';
             document.getElementById('doctor-display').textContent = doctorName;
             loadPatients();
             initTotpSettings('doctor', doctorId);

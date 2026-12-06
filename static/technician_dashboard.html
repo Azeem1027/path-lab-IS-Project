@@ -10,11 +10,11 @@
     <!-- Navbar -->
     <header class="navbar">
         <div class="nav-brand">
-            <span class="logo-icon-sm">🔬</span>
+            <div class="nav-logo-badge">🔬</div>
             <span class="brand-title">PathoCare Technician Portal</span>
         </div>
         <div class="nav-user">
-            <span class="user-badge">Technician: <strong id="tech-display-name">Alex Morgan</strong> (<span id="tech-display-dept">Diagnostic Lab</span>)</span>
+            <span class="user-pill">Technician: <strong id="tech-display-name">Technician</strong> • <span id="tech-display-dept">Diagnostic Lab</span></span>
             <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
         </div>
     </header>
@@ -22,8 +22,11 @@
     <!-- Main Workspace Container -->
     <main class="dashboard-container wide">
         <div class="welcome-banner">
-            <h2>Clinical Testing & Results Upload Console</h2>
-            <p>Process pending biological specimens, update sample tracking statuses, and upload verified diagnostic test findings directly to the patient's portal.</p>
+            <div>
+                <h2>Clinical Testing &amp; Results Upload Console</h2>
+                <p>Process pending biological specimens, update sample tracking statuses, and publish verified diagnostic findings directly to the patient's portal.</p>
+            </div>
+            <span class="banner-pill">🔐 AES-256-GCM Encrypted Results</span>
         </div>
 
         <!-- ============================================== -->
@@ -106,8 +109,8 @@
         </div>
 
         <div class="footer-note" style="margin-top: 24px;">
-            <span class="badge warning">Baseline Security Notice</span>
-            <p>Test findings uploaded here will undergo AES-256 field-level encryption in the upcoming security hardening phase.</p>
+            <span class="badge badge-security">🔒 AES-256-GCM Protected Diagnostic Findings</span>
+            <span>All uploaded test results and clinical remarks are encrypted at rest and transmitted over HMAC-signed API requests.</span>
         </div>
     </main>
 
@@ -118,7 +121,7 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
-            const techName = urlParams.get('name') || sessionStorage.getItem('technician_name') || 'Alex Morgan';
+            const techName = urlParams.get('name') || sessionStorage.getItem('technician_name') || 'Lab Technician';
             const techDept = sessionStorage.getItem('technician_dept') || 'Diagnostic Testing';
 
             document.getElementById('tech-display-name').textContent = techName;

@@ -17,8 +17,8 @@ DATABASE_URL = os.getenv(
     "postgresql+psycopg://postgres:12345678@127.0.0.1:5432/pathology_db"
 )
 
-# SQLAlchemy engine and session factory
-engine = create_engine(DATABASE_URL)
+# SQLAlchemy engine and session factory (pool_pre_ping prevents closed SSL connection errors)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_recycle=300)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Declarative base model

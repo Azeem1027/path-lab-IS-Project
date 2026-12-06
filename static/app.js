@@ -70,6 +70,35 @@ function validateSignupPassword(password) {
     return null;
 }
 
+// Live password rules indicator on Sign-Up form
+function updatePasswordRulesUI(password) {
+    const lenEl = document.getElementById('pwd-rule-len');
+    const specEl = document.getElementById('pwd-rule-special');
+    if (!lenEl || !specEl) return;
+
+    const hasLen = password && password.length >= 8;
+    const hasSpec = /[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;`~']/.test(password || '');
+
+    lenEl.classList.toggle('valid', hasLen);
+    lenEl.textContent = (hasLen ? '✓ ' : '○ ') + 'At least 8 characters';
+
+    specEl.classList.toggle('valid', hasSpec);
+    specEl.textContent = (hasSpec ? '✓ ' : '○ ') + 'Contains at least 1 special character (!@#$%^&*)';
+}
+
+// Toggle password visibility
+function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '🙈';
+    } else {
+        input.type = 'password';
+        btn.textContent = '👁';
+    }
+}
+
 // ==========================================
 // 1. UNIFIED LOGIN (STEP 1: CREDENTIALS)
 // ==========================================
@@ -429,6 +458,7 @@ async function handlePatientSignUp(e) {
             // Show Authenticator QR setup panel right after account creation
             pendingSignupUsername = username;
             document.getElementById('form-signup').reset();
+            updatePasswordRulesUI('');
             document.getElementById('form-signup').classList.add('hidden');
             document.getElementById('signup-totp-qr').src = data.totp_qr;
             document.getElementById('signup-totp-secret').textContent = data.totp_secret;
@@ -436,6 +466,7 @@ async function handlePatientSignUp(e) {
             showAlert(data.message, 'success');
         } else {
             document.getElementById('form-signup').reset();
+            updatePasswordRulesUI('');
             switchAuthTab('login');
             document.getElementById('login-username').value = username;
             document.getElementById('login-password').value = '';

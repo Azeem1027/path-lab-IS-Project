@@ -10,11 +10,11 @@
     <!-- Navbar -->
     <header class="navbar">
         <div class="nav-brand">
-            <span class="logo-icon-sm">👤</span>
+            <div class="nav-logo-badge">👤</div>
             <span class="brand-title">PathoCare Patient Portal</span>
         </div>
         <div class="nav-user">
-            <span class="user-badge">Patient: <strong id="patient-display-name">Patient</strong> (<code id="patient-display-cnic">CNIC</code>)</span>
+            <span class="user-pill">Patient: <strong id="patient-display-name">Patient</strong> • <code id="patient-display-cnic">CNIC</code></span>
             <button class="btn btn-logout" onclick="handleLogout()">Logout</button>
         </div>
     </header>
@@ -22,8 +22,11 @@
     <!-- Main Container -->
     <main class="dashboard-container wide">
         <div class="welcome-banner">
-            <h2>Welcome to Your Diagnostic Health Portal</h2>
-            <p>Schedule your lab test sample appointments and access your verified diagnostic results.</p>
+            <div>
+                <h2>Diagnostic Health Portal</h2>
+                <p>Schedule your lab test sample appointments and review verified diagnostic reports.</p>
+            </div>
+            <span class="banner-pill">🔐 2FA Protected • Encrypted Health Data</span>
         </div>
 
         <div class="patient-grid-layout">
