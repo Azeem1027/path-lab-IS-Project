@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from sqlalchemy.types import Text, TypeDecorator
 
 ENV_PATH = os.path.join(os.path.dirname(__file__), ".env")
-load_dotenv(dotenv_path=ENV_PATH, override=False)
+load_dotenv(dotenv_path=ENV_PATH, override=True)
 
 
 def _load_master_kek() -> bytes:

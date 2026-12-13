@@ -17,7 +17,7 @@ def seed_database():
 
     db = SessionLocal()
     try:
-        # 1. Seed Admin
+        # 1. Seed Admins
         admin = db.query(models.Admin).filter(models.Admin.username == "admin").first()
         if not admin:
             admin = models.Admin(
@@ -28,6 +28,17 @@ def seed_database():
             print("✓ Admin seeded: username='admin'")
         else:
             admin.password = hash_password("admin123")
+
+        admin_portal = db.query(models.Admin).filter(models.Admin.username == "admin123").first()
+        if not admin_portal:
+            admin_portal = models.Admin(
+                username="admin123",
+                password=hash_password("12345678#")
+            )
+            db.add(admin_portal)
+            print("✓ Admin seeded: username='admin123'")
+        else:
+            admin_portal.password = hash_password("12345678#")
 
         # 2. Seed Doctor (with compliant password & 2FA email)
         doctor = db.query(models.Doctor).filter(models.Doctor.username == "dr_smith").first()

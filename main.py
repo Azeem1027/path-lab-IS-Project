@@ -768,7 +768,15 @@ def admin_list_technicians(db: Session = Depends(get_db)):
 
 @app.get("/api/admin/patients", response_model=List[schemas.PatientResponse])
 def admin_list_patients(db: Session = Depends(get_db)):
-    return db.query(models.Patient).order_by(models.Patient.id.desc()).all()
+    print("Getting pateint dtails")
+    patients = db.query(models.Patient).order_by(models.Patient.id.desc()).all()
+
+    # Print each patient's attributes to the console
+    print("Printing pateint dtails")
+    for patient in patients:
+        print(patient.__dict__)
+
+    return patients
 
 
 # ================= LAB TECHNICIAN PORTAL ROUTES =================
