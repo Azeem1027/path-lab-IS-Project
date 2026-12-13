@@ -72,54 +72,54 @@ def seed_database():
             technician.password = hash_password("tech123")
 
         # 4. Seed Sample Patient (with compliant password, 2FA email, and encrypted PII)
-        patient = db.query(models.Patient).filter(models.Patient.username == "john_doe").first()
-        if not patient:
-            patient = models.Patient(
-                username="john_doe",
-                password=hash_password("Patient@123"),
-                email="john.doe@example.com",
-                email_hash=hash_email("john.doe@example.com"),
-                name="John Doe",
-                cnic="42101-1234567-1",
-                cnic_hash=hash_cnic("42101-1234567-1"),
-                contact="+92 300 1234567",
-                medical_history="Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
-            )
-            db.add(patient)
-            db.commit()
-            db.refresh(patient)
-            print("✓ Sample Patient seeded: 'John Doe' (email: john.doe@example.com)")
-
-            # Seed a sample appointment & result for John Doe
-            sample_appt = models.Appointment(
-                patient_id=patient.id,
-                test_name="Complete Blood Count (CBC)",
-                appointment_date="2026-11-20",
-                appointment_time="10:00 AM",
-                sample_status="Completed"
-            )
-            db.add(sample_appt)
-            db.commit()
-            db.refresh(sample_appt)
-
-            sample_res = models.TestResult(
-                appointment_id=sample_appt.id,
-                result_value="14.2",
-                unit="g/dL",
-                reference_range="13.5 - 17.5 g/dL",
-                remarks="Hemoglobin is normal. Platelet counts adequate."
-            )
-            db.add(sample_res)
-            db.commit()
-            print("✓ Sample Appointment and Completed Test Result attached to John Doe.")
-        else:
-            patient.password = hash_password("Patient@123")
-            patient.email = "john.doe@example.com"
-            patient.email_hash = hash_email("john.doe@example.com")
-            patient.cnic = "42101-1234567-1"
-            patient.cnic_hash = hash_cnic("42101-1234567-1")
-            patient.contact = "+92 300 1234567"
-            patient.medical_history = "Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
+        # patient = db.query(models.Patient).filter(models.Patient.username == "john_doe").first()
+        # if not patient:
+        #     patient = models.Patient(
+        #         username="john_doe",
+        #         password=hash_password("Patient@123"),
+        #         email="john.doe@example.com",
+        #         email_hash=hash_email("john.doe@example.com"),
+        #         name="John Doe",
+        #         cnic="42101-1234567-1",
+        #         cnic_hash=hash_cnic("42101-1234567-1"),
+        #         contact="+92 300 1234567",
+        #         medical_history="Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
+        #     )
+        #     db.add(patient)
+        #     db.commit()
+        #     db.refresh(patient)
+        #     print("✓ Sample Patient seeded: 'John Doe' (email: john.doe@example.com)")
+        #
+        #     # Seed a sample appointment & result for John Doe
+        #     sample_appt = models.Appointment(
+        #         patient_id=patient.id,
+        #         test_name="Complete Blood Count (CBC)",
+        #         appointment_date="2026-11-20",
+        #         appointment_time="10:00 AM",
+        #         sample_status="Completed"
+        #     )
+        #     db.add(sample_appt)
+        #     db.commit()
+        #     db.refresh(sample_appt)
+        #
+        #     sample_res = models.TestResult(
+        #         appointment_id=sample_appt.id,
+        #         result_value="14.2",
+        #         unit="g/dL",
+        #         reference_range="13.5 - 17.5 g/dL",
+        #         remarks="Hemoglobin is normal. Platelet counts adequate."
+        #     )
+        #     db.add(sample_res)
+        #     db.commit()
+        #     print("✓ Sample Appointment and Completed Test Result attached to John Doe.")
+        # else:
+        #     patient.password = hash_password("Patient@123")
+        #     patient.email = "john.doe@example.com"
+        #     patient.email_hash = hash_email("john.doe@example.com")
+        #     patient.cnic = "42101-1234567-1"
+        #     patient.cnic_hash = hash_cnic("42101-1234567-1")
+        #     patient.contact = "+92 300 1234567"
+        #     patient.medical_history = "Type 2 Diabetes (diagnosed 2021). Mild hypertension. Penicillin allergy."
 
         db.commit()
         print("\nSeed process completed successfully!")
